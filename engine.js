@@ -70,20 +70,52 @@
       if (set.size < minLen || set.size > maxLen) continue;
       playlists.push({ name: p.name || '', items: Int32Array.from(set), src: p.src || '' });
     }
+    // postings in one flat array (CSR): far less memory than a Map of arrays on big archives
     const df = new Int32Array(tracks.length);
-    const postings = new Map(); // track -> array of playlist indexes
-    playlists.forEach((p, pi) => {
-      for (const t of p.items) {
-        df[t]++;
-        let a = postings.get(t);
-        if (!a) postings.set(t, (a = []));
-        a.push(pi);
-      }
-    });
+    for (const p of playlists) for (const t of p.items) df[t]++;
+    const start = new Int32Array(tracks.length + 1);
+    for (let i = 0; i < tracks.length; i++) start[i + 1] = start[i] + df[i];
+    const flat = new Int32Array(start[tracks.length]), fill = start.slice(0, tracks.length);
+    playlists.forEach((p, pi) => { for (const t of p.items) flat[fill[t]++] = pi; });
+    const postings = { get: t => (t >= 0 && t < df.length && df[t] ? flat.subarray(start[t], start[t + 1]) : undefined) };
     const N = playlists.length || 1;
     let maxDf = 1;
     for (let i = 0; i < df.length; i++) if (df[i] > maxDf) maxDf = df[i];
     return { tracks, playlists, df, postings, N, maxDf, keyToId, isrcToId };
+  }
+
+  // Add a small corpus (live search results) on top of a big prebuilt index without rebuilding it.
+  // The base index is left untouched.
+  function extendIndex(base, corpus, opts) {
+    opts = opts || {};
+    const minLen = opts.minLen || 5, maxLen = opts.maxLen || 1500;
+    const tracks = base.tracks.slice(), xKey = new Map(), xIsrc = new Map(), map = [];
+    for (const tr of corpus.tracks) {
+      const k = tr.key || songKey(tr.title, tr.artist);
+      let id = tr.isrc ? (xIsrc.get(String(tr.isrc).toUpperCase()) ?? base.isrcToId.get(String(tr.isrc).toUpperCase())) : undefined;
+      if (id === undefined && k) id = xKey.get(k) ?? base.keyToId.get(k);
+      if (id === undefined) { id = tracks.length; tracks.push(Object.assign({}, tr, { key: k })); }
+      else if (id < base.tracks.length && !xKey.has(k)) tracks[id] = Object.assign({}, base.tracks[id], tr.cover ? { cover: tr.cover } : null, tr.preview ? { preview: tr.preview } : null, tr.pop != null ? { pop: tr.pop } : null, tr.link ? { link: tr.link } : null);
+      if (k && !xKey.has(k)) xKey.set(k, id);
+      if (tr.isrc) xIsrc.set(String(tr.isrc).toUpperCase(), id);
+      map.push(id);
+    }
+    const extra = [];
+    for (const p of corpus.playlists) {
+      const set = new Set();
+      for (const t of p.t) set.add(map[t]);
+      if (set.size < minLen || set.size > maxLen) continue;
+      extra.push({ name: p.name || '', items: Int32Array.from(set), src: p.src || '' });
+    }
+    const nb = base.playlists.length, playlists = base.playlists.concat(extra);
+    const df = new Int32Array(tracks.length); df.set(base.df);
+    const xPost = new Map();
+    extra.forEach((p, j) => { for (const t of p.items) { df[t]++; let a = xPost.get(t); if (!a) xPost.set(t, (a = [])); a.push(nb + j); } });
+    const postings = { get: t => { const b = base.postings.get(t), x = xPost.get(t); if (!x) return b; if (!b) return x; return Array.from(b).concat(x); } };
+    let maxDf = base.maxDf;
+    for (const t of xPost.keys()) if (df[t] > maxDf) maxDf = df[t];
+    const both = (x, b) => ({ has: k => x.has(k) || b.has(k), get: k => (x.has(k) ? x.get(k) : b.get(k)) });
+    return { tracks, playlists, df, postings, N: playlists.length || 1, maxDf, keyToId: both(xKey, base.keyToId), isrcToId: both(xIsrc, base.isrcToId) };
   }
 
   // Map the user's songs onto corpus ids. Returns {ids:Set, matched:[...], unmatched:[...]}
@@ -254,7 +286,7 @@
     return out;
   }
 
-  const api = { normTitle, primaryArtist, songKey, buildIndex, matchUserTracks, recommend, parseCSV, parsePlaylistText, DEFAULTS };
+  const api = { normTitle, primaryArtist, songKey, buildIndex, extendIndex, matchUserTracks, recommend, parseCSV, parsePlaylistText, DEFAULTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RecEngine = api;
 })(typeof self !== 'undefined' ? self : this);

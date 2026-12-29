@@ -12,27 +12,37 @@
 
   // ---------- archive ----------
   async function loadSeed() {
-    const fromRaw = raws => {
-      const tracks = [], playlists = []; let src = '';
-      for (const raw of raws) {
-        const off = tracks.length; src = raw.source;
-        for (const t of raw.tracks) tracks.push({ title: t[0], artist: t[1], isrc: t[2] || '', spotify: t[3] || '' });
-        for (const p of raw.playlists) playlists.push({ name: p[0], t: p[1].map(i => i + off), src: 'seed:' + playlists.length });
-      }
-      return { source: src, tracks, playlists };
+    const tracks = [], playlists = []; let src = '';
+    const take = raw => { // v2 parts share one song list; older files are self-contained
+      const off = raw.v === 2 ? 0 : tracks.length; src = raw.source;
+      for (const t of raw.tracks) { const o = { title: t[0], artist: t[1] }; if (t[2]) o.isrc = t[2]; if (t[3]) o.spotify = t[3]; tracks.push(o); }
+      for (const p of raw.playlists) playlists.push({ name: p[0], t: off ? p[1].map(i => i + off) : p[1], src: 'seed:' + playlists.length });
     };
     const getJson = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
-    try { // multi-part archive: data/manifest.json lists the parts
+    try { // multi-part archive: data/manifest.json lists the parts. Download in parallel, add in order.
       const man = await getJson('data/manifest.json');
-      let done = 0;
-      const raws = await Promise.all(man.parts.map(f => getJson('data/' + f).then(r => { done++; $('runNote').textContent = done < man.parts.length ? `Loading playlist archive (${done} of ${man.parts.length})…` : ''; return r; })));
-      state.seed = fromRaw(raws); state.seedDemo = false;
+      const jobs = man.parts.map(f => getJson('data/' + f));
+      jobs.forEach(j => j.catch(() => {}));
+      for (let i = 0; i < jobs.length; i++) {
+        $('loadNote').textContent = `Loading ${man.playlists ? man.playlists.toLocaleString() + ' ' : ''}playlists (${i + 1} of ${jobs.length})…`;
+        take(await jobs[i]); jobs[i] = null;
+      }
+      state.seedDemo = false;
     } catch (e) {
+      tracks.length = 0; playlists.length = 0;
       for (const f of ['data/corpus.json', 'data/corpus-demo.json']) {
-        try { state.seed = fromRaw([await getJson(f)]); state.seedDemo = f.includes('demo'); break; } catch (e2) { /* next */ }
+        try { take(await getJson(f)); state.seedDemo = f.includes('demo'); break; } catch (e2) { tracks.length = 0; playlists.length = 0; }
       }
     }
-    if (state.seed && state.seed.source === 'pichl') $('foot').textContent = `Archive: ${state.seed.playlists.length.toLocaleString()} playlists from the Spotify Playlists Dataset by Pichl & Zangerle (CC BY 4.0). Live search uses Deezer's public API. Your songs stay in your browser.`;
+    if (playlists.length) {
+      state.seed = { source: src, tracks, playlists };
+      $('loadNote').textContent = 'Getting the archive ready…';
+      await new Promise(r => setTimeout(r, 30));
+      state.seedIndex = E.buildIndex(state.seed);
+      state.seed.playlists = null; // the index keeps what it needs
+    }
+    $('loadNote').textContent = '';
+    if (state.seed && state.seed.source === 'pichl') $('foot').textContent = `Archive: ${state.seedIndex.playlists.length.toLocaleString()} playlists from the Spotify Playlists Dataset by Pichl & Zangerle (CC BY 4.0). Live search uses Deezer's public API. Your songs stay in your browser.`;
   }
 
   // ---------- the song list ----------
@@ -130,8 +140,8 @@
 
   // sample: a real playlist from the archive, hidden from matching so it can't cheat
   $('sample').addEventListener('click', () => {
-    if (!state.seed) return;
-    const idx = state.seedIndex || (state.seedIndex = E.buildIndex(state.seed));
+    if (!state.seedIndex) { note('The playlist archive is still loading. Try again in a moment.'); return; }
+    const idx = state.seedIndex;
     const pool = idx.playlists.map((p, i) => i).filter(i => idx.playlists[i].items.length >= 40).sort(() => Math.random() - 0.5);
     let pi = pool[0], items = [];
     for (const c of pool.slice(0, 60)) {
@@ -212,11 +222,10 @@
         state.live = await Live.deezerNeighbourCorpus(state.songs, { playlistName: state.name, budget: 220 }, (v, max, msg) => { bar($('runProg'), v / max); if (msg) $('runNote').textContent = msg; });
         state.liveFor = sig;
       }
-      const tracks = [], playlists = [];
-      const add = c => { const off = tracks.length; for (const t of c.tracks) tracks.push(Object.assign({}, t)); for (const p of c.playlists) playlists.push({ name: p.name, src: p.src, t: p.t.map(i => i + off) }); };
-      if (useLive && state.live) add(state.live); // first, so its covers and previews win
-      if (state.seed) add(state.seed);
-      state.index = E.buildIndex({ tracks, playlists });
+      if (!state.seedIndex && !(useLive && state.live)) { $('runNote').textContent = 'The playlist archive is still loading. Try again in a moment.'; return; }
+      const empty = { tracks: [], playlists: [], df: new Int32Array(0), postings: { get: () => undefined }, N: 1, maxDf: 1, keyToId: new Map(), isrcToId: new Map() };
+      const baseIdx = state.seedIndex || empty;
+      state.index = useLive && state.live ? E.extendIndex(baseIdx, state.live) : baseIdx;
       state.matched = E.matchUserTracks(state.index, state.songs);
       state.excludeSet = state.exclude ? new Set(state.index.playlists.map((p, i) => (p.src === state.exclude ? i : -1)).filter(i => i >= 0)) : null;
       $('results').hidden = false;
@@ -316,13 +325,14 @@
     if (d.newOnly) $('newOnly').checked = true;
     if (d.paste) $('paste').value = d.paste;
     $('disc').dispatchEvent(new Event('input'));
-    await loadSeed();
+    const seedJob = loadSeed().catch(e => { $('loadNote').textContent = 'The playlist archive could not load: ' + e.message; });
     state.liveOK = typeof Live !== 'undefined' && await Live.deezerAvailable();
     $('srcLive').disabled = !state.liveOK; $('srcLive').checked = state.liveOK;
     $('liveWrap').classList.toggle('off', !state.liveOK);
     $('liveWrap').title = state.liveOK ? '' : 'Live search works on the hosted site';
     if (d.songs && d.songs.length) { addSongs(d.songs, d.name); state.exclude = d.exclude || null; }
     initSpotify();
+    await seedJob;
   }
   if (hot && hot.ready) hot.ready(start); else start(hot && hot.data || {});
 }
