@@ -279,32 +279,36 @@
   function updateSaved() {
     $('copy').textContent = saved.size ? `Copy ${saved.size} saved song${saved.size > 1 ? 's' : ''}` : 'Copy list';
   }
-  $('again').addEventListener('click', () => { clearSongs(); state.source = null; $('results').hidden = true; show(null); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  $('again').addEventListener('click', () => { clearSongs(); state.source = null; $('results').hidden = true; document.body.classList.remove('res'); show(null); window.scrollTo(0, 0); });
 
   // ---------- run ----------
   async function run() {
     if (!state.songs.length) return;
     const useLive = $('srcLive').checked && state.liveOK;
     $('go').disabled = true; $('runNote').textContent = '';
+    // results are their own screen: switch right away and show progress there
+    document.body.classList.add('res'); $('results').hidden = false; window.scrollTo(0, 0);
+    const say = msg => { $('loading').hidden = false; $('loading').textContent = msg; };
+    $('recs').innerHTML = ''; $('twins').innerHTML = ''; $('stats').textContent = '';
+    $('resTitle').textContent = state.name ? `Made for “${state.name}”` : 'Made for your playlist';
+    say('Finding your songs…');
     try {
       const sig = state.songs.length + '|' + state.songs.slice(0, 20).map(s => s.title).join();
       if (useLive && state.liveFor !== sig) {
-        $('runNote').textContent = 'Looking for playlist twins on Deezer…';
-        state.live = await Live.deezerNeighbourCorpus(state.songs, { playlistName: state.name, budget: 220 }, (v, max, msg) => { bar($('runProg'), v / max); if (msg) $('runNote').textContent = msg; });
+        say('Looking for playlists like yours…');
+        state.live = await Live.deezerNeighbourCorpus(state.songs, { playlistName: state.name, budget: 220 }, (v, max) => say(`Looking for playlists like yours… ${Math.round(100 * v / max)}%`));
         state.liveFor = sig;
       }
-      if (!state.seedIndex && !(useLive && state.live)) { $('runNote').textContent = 'The playlist archive is still loading. Try again in a moment.'; return; }
+      if (!state.seedIndex && state.seedJob) { say('Loading the playlist archive…'); await state.seedJob; }
       const empty = { tracks: [], playlists: [], df: new Int32Array(0), postings: { get: () => undefined }, N: 1, maxDf: 1, keyToId: new Map(), isrcToId: new Map() };
       const baseIdx = state.seedIndex || empty;
       state.index = useLive && state.live ? E.extendIndex(baseIdx, state.live) : baseIdx;
       state.matched = E.matchUserTracks(state.index, state.songs);
       state.excludeSet = state.exclude ? new Set(state.index.playlists.map((p, i) => (p.src === state.exclude ? i : -1)).filter(i => i >= 0)) : null;
-      $('results').hidden = false;
+      $('loading').hidden = true;
       $('plusHint').textContent = state.source && state.source.kind === 'spotify' && state.source.owned ? `Tap + to add a song to “${state.source.name}” on Spotify.` : 'Tap + to save a song you like, then copy your saved songs.';
       render();
-      $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      $('runNote').textContent = '';
-    } catch (e) { $('runNote').textContent = 'Something went wrong: ' + e.message; }
+    } catch (e) { say('Something went wrong: ' + e.message); }
     finally { $('go').disabled = !state.songs.length; $('runProg').hidden = true; }
   }
   $('go').addEventListener('click', run);
@@ -316,22 +320,16 @@
     if (!m || !idx) return;
     let out = E.recommend(idx, m.ids, opts());
     if (out.neighbours.length < 5) out = E.recommend(idx, m.ids, Object.assign(opts(), { minOverlap: 1 }));
-    $('stats').innerHTML = [
-      [`${m.ids.size}/${state.songs.length}`, 'of your songs found'],
-      [out.neighbours.length, 'twin playlists'],
-      [out.recs.length, 'new songs']
-    ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+    $('stats').textContent = m.ids.size ? `${out.neighbours.length} playlist twins found · ${out.recs.length} new songs` : '';
     const max = out.recs[0] ? out.recs[0].score : 1;
     $('recs').innerHTML = !m.ids.size
       ? `<li class="empty">None of your songs are in the ${idx.playlists.length.toLocaleString()} playlists searched yet. ${state.liveOK ? 'Turn on live Deezer search or add more songs.' : (state.seedDemo ? 'The starter archive is small and ends in 2020.' : 'The archive mostly covers songs up to about 2015.') + ' The hosted site also searches Deezer live for newer music.'}</li>`
       : out.recs.length ? out.recs.map((r, i) => {
-        const t = r.track, q = encodeURIComponent(t.artist + ' ' + t.title), v = r.via[0];
-        const sp = t.spotify && /^[A-Za-z0-9]{22}$/.test(t.spotify) ? 'https://open.spotify.com/track/' + t.spotify : 'https://open.spotify.com/search/' + q;
-        return `<li data-i="${i}"><span class="n">${i + 1}</span>${tile(t)}
-          <div class="song"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span>
-          <div class="why"><i style="width:${Math.max(8, Math.round(60 * r.score / max))}px"></i>In ${r.support} twin${r.support > 1 ? 's' : ''}${v ? `, like “${esc(v.name || 'Untitled')}”` : ''}</div></div>
-          <div class="links">${t.preview && /^https:\/\//.test(t.preview) ? `<button class="play" data-src="${esc(t.preview)}" aria-label="Play preview">▶</button>` : ''}<button class="add${saved.has(E.songKey(t.title, t.artist)) ? ' on' : ''}" type="button" aria-label="Save ${esc(t.title)}">${saved.has(E.songKey(t.title, t.artist)) ? '✓' : '+'}</button></div>
-          <div class="open"><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.apple.com/us/search?term=${q}" target="_blank" rel="noopener">Apple Music</a><a href="https://music.youtube.com/search?q=${q}" target="_blank" rel="noopener">YouTube Music</a></div></li>`;
+        const t = r.track, q = encodeURIComponent(t.artist + ' ' + t.title), k = E.songKey(t.title, t.artist), on = saved.has(k);
+        const src = state.source && state.source.kind;
+        const href = src === 'youtube' ? 'https://music.youtube.com/search?q=' + q : (t.spotify && /^[A-Za-z0-9]{22}$/.test(t.spotify) ? 'https://open.spotify.com/track/' + t.spotify : 'https://open.spotify.com/search/' + q);
+        const pv = t.preview && /^https:\/\//.test(t.preview);
+        return `<li data-i="${i}">${tile(t)}<a class="song" href="${esc(href)}" target="_blank" rel="noopener"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span><small>In ${r.support} of your twins</small></a><button class="play" type="button"${pv ? ` data-src="${esc(t.preview)}"` : ' hidden'} aria-label="Play preview">▶</button><button class="add${on ? ' on' : ''}" type="button" aria-label="${on ? 'Saved' : 'Save'} ${esc(t.title)}">${on ? '✓' : '+'}</button></li>`;
       }).join('') : '<li class="empty">No new songs with these settings. Raise songs per artist or turn off “only artists I don’t have”.</li>';
     const top = out.neighbours[0] ? out.neighbours[0].sim : 1;
     $('twins').innerHTML = out.neighbours.slice(0, 8).map(n => `<li><div class="top"><b>${n.src && /^https:\/\//.test(n.src) ? `<a href="${esc(n.src)}" target="_blank" rel="noopener">${esc(n.name || 'Untitled')}</a>` : esc(n.name || 'Untitled')}</b><span>${n.shared} of ${n.size} shared</span></div><div class="meter"><i style="width:${Math.max(4, Math.round(100 * n.sim / top))}%"></i></div></li>`).join('') || '<li class="hint">No close twins yet.</li>';
@@ -355,8 +353,8 @@
       if (run !== enrichRun) return;
       const tl = li.querySelector('.tile');
       if (tl && t.cover && /^https:\/\//.test(t.cover) && tl.classList.contains('empty')) { tl.classList.remove('empty'); tl.innerHTML = `<img src="${esc(t.cover)}" alt="" onerror="this.parentNode.classList.add('empty')">`; }
-      const links = li.querySelector('.links');
-      if (links && t.preview && /^https:\/\//.test(t.preview) && !links.querySelector('.play')) links.insertAdjacentHTML('afterbegin', `<button class="play" data-src="${esc(t.preview)}" aria-label="Play preview">▶</button>`);
+      const pb = li.querySelector('.play');
+      if (pb && pb.hidden && t.preview && /^https:\/\//.test(t.preview)) { pb.dataset.src = t.preview; pb.hidden = false; }
     }));
   }
 
@@ -398,7 +396,7 @@
     if (d.newOnly) $('newOnly').checked = true;
     if (d.paste) $('paste').value = d.paste;
     $('disc').dispatchEvent(new Event('input'));
-    const seedJob = loadSeed().catch(e => { $('loadNote').textContent = 'The playlist archive could not load: ' + e.message; });
+    const seedJob = state.seedJob = loadSeed().catch(e => { $('loadNote').textContent = 'The playlist archive could not load: ' + e.message; });
     state.liveOK = typeof Live !== 'undefined' && await Live.deezerAvailable();
     $('srcLive').disabled = !state.liveOK; $('srcLive').checked = state.liveOK;
     $('liveWrap').classList.toggle('off', !state.liveOK);

@@ -95,14 +95,17 @@ textarea:focus,input:focus,select:focus{outline:none;box-shadow:inset 0 0 0 2px 
 
 /* results */
 .results{background:var(--bg2);margin-top:64px;padding:64px 0 72px}
+body.res .hero,body.res .howsec{display:none}body.res .results{margin-top:0;padding-top:24px;min-height:100vh}
+.results .head{position:relative}.statline{text-align:center;color:var(--ink2);font-size:15px;margin:-14px 0 16px}
+.loading{text-align:center;padding:60px 0;color:var(--ink2);font-size:17px}
 .results .head{text-align:center;margin-bottom:28px}
-.results .head h2{font-size:clamp(32px,5vw,48px);letter-spacing:-.04em;line-height:1.08}
+.results .head h2{font-size:clamp(28px,5vw,44px);letter-spacing:-.04em;line-height:1.08}
 .results .head p{color:var(--ink2);font-size:19px;margin:10px 0 0}
 .stats{display:flex;justify-content:center;gap:clamp(20px,6vw,64px);margin:26px 0 30px;flex-wrap:wrap}
 .stats div{text-align:center}
 .stats b{display:block;font-size:clamp(30px,5vw,44px);font-weight:700;letter-spacing:-.04em;line-height:1.05}
 .stats span{font-size:13px;color:var(--ink2)}
-.tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 28px;background:var(--card);border-radius:20px;padding:14px 20px;margin-bottom:16px;box-shadow:0 0 0 .5px var(--sep)}
+.tune{display:block;background:var(--card);border-radius:20px;padding:14px 20px;margin-bottom:16px;box-shadow:0 0 0 .5px var(--sep)}
 .tune label{font-size:13px;color:var(--ink2);display:block}
 .tune label b{color:var(--ink);font-weight:600}
 input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
@@ -117,23 +120,16 @@ input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
 .group{background:var(--card);border-radius:20px;box-shadow:0 0 0 .5px var(--sep);overflow:hidden}
 .group h3{font-size:13px;font-weight:600;color:var(--ink2);text-transform:none;padding:14px 18px 6px}
 #recs{list-style:none;margin:0;padding:0 0 6px}
-#recs li{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 14px 9px 12px;position:relative;animation:in .45s both}
-#recs li+li::before{content:"";position:absolute;top:0;left:98px;right:0;border-top:.5px solid var(--sep)}
+#recs li{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:9px 14px;position:relative;animation:in .45s both}
+#recs li+li::before{content:"";position:absolute;top:0;left:78px;right:0;border-top:.5px solid var(--sep)}
 #recs li.empty{display:block;color:var(--ink2);padding:24px 18px}
-#recs .n{font-size:13px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
-#recs .tile{width:52px;height:52px;border-radius:9px;font-size:20px}
+#recs .tile,#recs .tile.empty{width:52px!important;height:52px;border-radius:9px;visibility:visible;background:var(--fill)}
+#recs .song{display:block;min-width:0;color:var(--ink)}
 #recs .song b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #recs .song span{display:block;font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#recs .why{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);margin-top:2px}
-#recs .why i{display:block;height:4px;border-radius:4px;background:var(--tint);flex:none}
-#recs .links{display:flex;gap:8px;align-items:center}
-#recs .open{grid-column:3/-1;display:flex;gap:14px;font-size:13px;margin-top:-4px}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
-@media(prefers-reduced-motion:reduce){#recs li{animation:none}*{transition:none!important}}
-.links{display:flex;gap:6px;align-items:center}
-.links a,.play{font-size:13px;font-weight:600;border-radius:980px;padding:6px 12px;min-height:32px;display:inline-flex;align-items:center;background:var(--fill);color:var(--tint);border:0;cursor:pointer}
-.play{width:32px;padding:0;justify-content:center;background:var(--tint);color:#fff}
-@media(max-width:600px){#recs li{grid-template-columns:auto minmax(0,1fr)}#recs .n{display:none}#recs .tile{width:48px;height:48px}#recs li+li::before{left:72px}.links{grid-column:2}}
+#recs .song small{display:block;font-size:12px;color:var(--ink2);margin-top:1px}
+.play{width:34px;height:34px;border-radius:50%;border:0;background:var(--tint);color:#fff;font-size:13px;cursor:pointer;display:grid;place-items:center;padding:0}
+.play[hidden]{display:block!important;visibility:hidden}
 .twins{list-style:none;margin:0;padding:4px 18px 16px;display:grid;gap:14px}
 .twins .top{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
 .twins .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -181,9 +177,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 .more summary{cursor:pointer;color:var(--tint);font-size:15px;padding:6px 0;list-style:none}.more summary::-webkit-details-marker{display:none}
 .more[open] summary{margin-bottom:8px}
 .tune label[for=disc]{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tune label[for=disc] span{font-size:13px;color:var(--ink2)}
-#again{margin-top:8px}
+#again{display:block;margin:0 auto 6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:90vw}
 .howsec{margin:40px auto 0;max-width:720px}.howsec .group{padding:6px 18px 14px}.howsec p{font-size:15px;line-height:1.45;color:var(--ink2)}
+.tune[open]>div,.tune[open]>label{margin-top:10px}
 </style>
 </head>
 <body>
@@ -276,16 +273,15 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <section class="results" id="results" hidden>
   <div class="wrap">
-    <div class="head"><h2>Made for your playlist.</h2><p id="plusHint">Tap + to save a song you like.</p><button class="link" id="again" type="button">Try another playlist</button></div>
-    <div class="stats" id="stats"></div>
-    <div class="tune">
+    <div class="head"><button class="back" id="again" type="button">‹ Try another playlist</button><h2 id="resTitle">Made for your playlist</h2><p id="plusHint">Tap + to save a song you like.</p></div>
+    <p class="statline" id="stats"></p>
+    <div class="loading" id="loading" hidden>Finding your songs…</div>
+    <details class="tune more" id="adjust"><summary>Adjust results</summary>
       <div><label for="disc"><span>Popular</span><b id="discLabel">Balanced</b><span>Hidden gems</span></label><input type="range" id="disc" min="0" max="80" value="20" aria-label="Popular to hidden gems"></div>
-      <details class="more"><summary>More options</summary>
-        <div><label for="perArtist">Songs per artist · <b id="paLabel">3</b></label><input type="range" id="perArtist" min="1" max="6" value="3"></div>
-        <label class="check">Only new artists<input type="checkbox" id="newOnly"></label>
-        <label class="check" id="liveWrap">Search newer playlists live<input type="checkbox" id="srcLive"></label>
-      </details>
-    </div>
+      <div><label for="perArtist">Songs per artist · <b id="paLabel">3</b></label><input type="range" id="perArtist" min="1" max="6" value="3"></div>
+      <label class="check">Only new artists<input type="checkbox" id="newOnly"></label>
+      <label class="check" id="liveWrap">Search newer playlists live<input type="checkbox" id="srcLive"></label>
+    </details>
     <div class="grid">
       <div class="group"><h3>Recommended</h3><ol id="recs"></ol>
         <div class="copyrow"><button class="btn" id="copy" type="button">Copy list</button><textarea id="copyBox" hidden readonly aria-label="Recommendations to copy" style="margin-top:10px"></textarea></div>
@@ -310,10 +306,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=11"></script>
-<script src="engine.js?v=11"></script>
-<script src="live.js?v=11"></script>
-<script src="ocr.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="engine.js?v=12"></script>
+<script src="live.js?v=12"></script>
+<script src="ocr.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
