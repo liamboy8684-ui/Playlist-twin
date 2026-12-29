@@ -1,0 +1,196 @@
+/*
+ * Live sources for the hosted site (GitHub Pages, Netlify, your own domain).
+ * These need the open internet, so they are switched off inside the claude.ai preview.
+ *
+ *  - Deezer public API (no key, no login): search public playlists, read their songs.
+ *    Used to find "playlist twins" live, so the site works with zero users and no archive.
+ *  - Spotify login (PKCE, no server): reads YOUR OWN playlists. Since Feb 2026 Spotify only
+ *    returns playlist contents for the signed-in user's own playlists, and a development-mode
+ *    app works for its Premium owner plus up to 5 added users.
+ */
+(function (root) {
+  'use strict';
+
+  // ---------------- Deezer (JSONP, because the API sends no CORS headers) ----------------
+  let cbN = 0, active = 0;
+  const queue = [];
+  const MAX_ACTIVE = 6, GAP_MS = 120; // stays under Deezer's 50 requests / 5 s
+  let last = 0;
+
+  function jsonp(url, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      queue.push({ url, resolve, reject, timeoutMs: timeoutMs || 12000 });
+      pump();
+    });
+  }
+  function pump() {
+    while (active < MAX_ACTIVE && queue.length) {
+      const wait = Math.max(0, last + GAP_MS - Date.now());
+      if (wait > 0) { setTimeout(pump, wait); return; }
+      last = Date.now();
+      const job = queue.shift();
+      active++;
+      const name = '__dz' + (++cbN);
+      const s = document.createElement('script');
+      let done = false;
+      const finish = (err, data) => {
+        if (done) return; done = true; active--;
+        delete root[name]; s.remove(); clearTimeout(timer);
+        err ? job.reject(err) : job.resolve(data);
+        pump();
+      };
+      const timer = setTimeout(() => finish(new Error('timeout')), job.timeoutMs);
+      root[name] = data => (data && data.error ? finish(new Error(data.error.message || 'deezer error')) : finish(null, data));
+      s.onerror = () => finish(new Error('blocked'));
+      s.src = job.url + (job.url.includes('?') ? '&' : '?') + 'output=jsonp&callback=' + name;
+      document.head.appendChild(s);
+    }
+  }
+
+  const DZ = 'https://api.deezer.com';
+
+  async function deezerAvailable() {
+    try { await jsonp(DZ + '/search/playlist?q=test&limit=1', 6000); return true; } catch (e) { return false; }
+  }
+
+  function dzTrack(t) {
+    return {
+      title: t.title, artist: t.artist && t.artist.name, isrc: t.isrc || '',
+      deezer: t.id, link: t.link, preview: t.preview || '',
+      cover: t.album && t.album.cover_small, pop: typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
+    };
+  }
+
+  async function deezerPlaylistTracks(id, max) {
+    max = max || 1000;
+    const out = [];
+    let url = DZ + '/playlist/' + encodeURIComponent(id) + '/tracks?limit=' + Math.min(max, 1000);
+    while (url && out.length < max) {
+      const page = await jsonp(url.replace(/[&?](output|callback)=[^&]*/g, ''));
+      for (const t of page.data || []) if (t && t.title && t.artist) out.push(dzTrack(t));
+      url = page.next || null;
+    }
+    return out;
+  }
+
+  async function deezerSearchPlaylists(q, limit) {
+    const r = await jsonp(DZ + '/search/playlist?q=' + encodeURIComponent(q) + '&limit=' + (limit || 50));
+    return (r.data || []).map(p => ({ id: p.id, name: p.title, size: p.nb_tracks }));
+  }
+
+  /*
+   * Find candidate playlists for a user's songs, fetch them, and return a corpus.
+   * Round 1: search by the user's most common artists (and the playlist's own name).
+   * Round 2 ("snowball"): search again using the titles of the best matches from round 1,
+   *          which reaches playlists named by mood or scene rather than by artist.
+   */
+  async function deezerNeighbourCorpus(userTracks, opts, onProgress) {
+    opts = opts || {};
+    const E = root.RecEngine;
+    const budget = opts.budget || 140;
+    const counts = new Map();
+    for (const t of userTracks) {
+      const a = (t.artist || '').split(/,|;| feat\.? | & /i)[0].trim();
+      if (a) counts.set(a, (counts.get(a) || 0) + 1);
+    }
+    const artists = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, opts.artistQueries || 10).map(x => x[0]);
+    const queries = artists.slice();
+    if (opts.playlistName) queries.unshift(opts.playlistName);
+
+    const seen = new Map(); // id -> {id,name,size,hits}
+    const collect = list => list.forEach(p => {
+      if (!p.size || p.size < 8 || p.size > 1500) return;
+      const s = seen.get(p.id); if (s) s.hits++; else seen.set(p.id, Object.assign({ hits: 1 }, p));
+    });
+    let step = 0; const total = () => queries.length + budget;
+    const tick = msg => onProgress && onProgress(++step, total(), msg);
+
+    await Promise.all(queries.map(q => deezerSearchPlaylists(q, 50).then(collect).catch(() => {}).then(() => tick('Searching playlists for “' + q + '”'))));
+
+    const tracks = [], keyToIdx = new Map(), playlists = [];
+    const addPlaylist = (name, list, src) => {
+      const ids = [];
+      for (const t of list) {
+        const k = E.songKey(t.title, t.artist); if (!k) continue;
+        let i = keyToIdx.get(k);
+        if (i === undefined) { i = tracks.length; keyToIdx.set(k, i); tracks.push(t); }
+        ids.push(i);
+      }
+      playlists.push({ name, t: ids, src });
+    };
+    const fetchSome = async (cands, n) => {
+      const pick = cands.slice(0, n);
+      await Promise.all(pick.map(p => deezerPlaylistTracks(p.id, 1000).then(list => {
+        p.fetched = true; addPlaylist(p.name, list, 'https://www.deezer.com/playlist/' + p.id);
+      }).catch(() => {}).then(() => tick('Reading “' + p.name + '”'))));
+    };
+    const ranked = () => [...seen.values()].filter(p => !p.fetched).sort((a, b) => b.hits - a.hits || a.size - b.size);
+    const firstN = Math.round(budget * 0.65);
+    await fetchSome(ranked(), firstN);
+
+    // snowball on the titles of the best matches so far
+    const userKeys = new Set(userTracks.map(t => E.songKey(t.title, t.artist)).filter(Boolean));
+    const quick = playlists.map(p => ({ p, o: p.t.filter(i => userKeys.has(tracks[i].key || E.songKey(tracks[i].title, tracks[i].artist))).length / Math.pow(p.t.length || 1, 0.75) }))
+      .sort((a, b) => b.o - a.o).slice(0, 6).map(x => x.p.name).filter(n => n && n.length > 2);
+    const extra = [...new Set(quick.map(n => n.toLowerCase()))].filter(n => !queries.map(q => q.toLowerCase()).includes(n));
+    queries.push(...extra);
+    await Promise.all(extra.map(q => deezerSearchPlaylists(q, 50).then(collect).catch(() => {}).then(() => tick('Searching playlists for “' + q + '”'))));
+    await fetchSome(ranked(), budget - firstN);
+    return { tracks, playlists };
+  }
+
+  // ---------------- Spotify (Authorization Code with PKCE, browser only) ----------------
+  const SP_SCOPES = 'playlist-read-private playlist-read-collaborative';
+  function b64url(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function redirectUri() { return location.origin + location.pathname; }
+
+  async function spotifyLogin(clientId) {
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    sessionStorage.setItem('sp_verifier', verifier);
+    const p = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: redirectUri(), code_challenge_method: 'S256', code_challenge: challenge, scope: SP_SCOPES });
+    location.href = 'https://accounts.spotify.com/authorize?' + p;
+  }
+
+  async function spotifyHandleRedirect(clientId) {
+    const q = new URLSearchParams(location.search);
+    const code = q.get('code');
+    if (!code) return sessionStorage.getItem('sp_token');
+    const body = new URLSearchParams({ client_id: clientId, grant_type: 'authorization_code', code, redirect_uri: redirectUri(), code_verifier: sessionStorage.getItem('sp_verifier') || '' });
+    const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    history.replaceState(null, '', location.pathname);
+    if (!r.ok) throw new Error('Spotify sign-in failed (' + r.status + ')');
+    const j = await r.json();
+    sessionStorage.setItem('sp_token', j.access_token);
+    return j.access_token;
+  }
+
+  async function spGet(token, url) {
+    const r = await fetch(url.startsWith('http') ? url : 'https://api.spotify.com/v1' + url, { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 401) { sessionStorage.removeItem('sp_token'); throw new Error('Spotify session expired. Sign in again.'); }
+    if (r.status === 403) throw new Error('Spotify refused. A development-mode app only works for its owner and the users added in the Spotify dashboard.');
+    if (!r.ok) throw new Error('Spotify error ' + r.status);
+    return r.json();
+  }
+
+  async function spotifyMyPlaylists(token) {
+    const out = []; let url = '/me/playlists?limit=50';
+    while (url) { const j = await spGet(token, url); for (const p of j.items || []) if (p) out.push({ id: p.id, name: p.name, size: (p.items || p.tracks || {}).total }); url = j.next; }
+    return out;
+  }
+
+  async function spotifyPlaylistTracks(token, id) {
+    const out = []; let url = '/playlists/' + id + '/items?limit=50';
+    while (url) {
+      const j = await spGet(token, url);
+      for (const it of j.items || []) {
+        const t = it && (it.item || it.track); if (!t || t.type === 'episode' || !t.name) continue;
+        out.push({ title: t.name, artist: (t.artists || []).map(a => a.name).join(', '), isrc: (t.external_ids || {}).isrc || '', spotify: t.id });
+      }
+      url = j.next;
+    }
+    return out;
+  }
+
+  root.Live = { deezerAvailable, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, spotifyLogin, spotifyHandleRedirect, spotifyMyPlaylists, spotifyPlaylistTracks };
+})(typeof self !== 'undefined' ? self : this);

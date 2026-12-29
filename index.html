@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist Twin</title>
+<meta name="claude:search" content="A song recommendation web app with a clean, Apple-style design. One large headline, 'Find exactly what you're looking for', with upload options right below: playlist screenshots, pasted songs, an export file or Spotify. It finds real playlists that share the most songs with yours, adjusted for size and song rarity, and lists the songs they have that you don't, in a Music-app-like list with artwork tiles. Similar to a music discovery tool or playlist recommender.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#000000);--bg2:light-dark(#f5f5f7,#101012);--card:light-dark(#ffffff,#1c1c1e);--fill:light-dark(rgba(120,120,128,.12),rgba(120,120,128,.24));
+--ink:light-dark(#1d1d1f,#f5f5f7);--ink2:light-dark(#6e6e73,#a1a1a6);--sep:light-dark(rgba(60,60,67,.14),rgba(84,84,88,.6));
+--tint:light-dark(#0071e3,#2997ff);--tint2:light-dark(#0077ed,#47a6ff);--pink:#ff375f;
+--glass:light-dark(rgba(255,255,255,.72),rgba(28,28,30,.72));--shadow:light-dark(0 2px 6px rgba(0,0,0,.04),0 0 0 transparent);
+--r:28px;--pad:10px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.022em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;margin:0;font-weight:700}
+a{color:var(--tint);text-decoration:none}
+button{font:inherit;letter-spacing:inherit;color:inherit}
+:focus-visible{outline:4px solid color-mix(in srgb,var(--tint) 45%,transparent);outline-offset:2px;border-radius:12px}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+[hidden]{display:none!important}
+
+/* nav: the one glass layer, controls float over content */
+nav{position:sticky;top:0;z-index:5;background:var(--glass);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:52px}
+.mark{display:flex;align-items:center;gap:8px;font-weight:600;font-size:17px}
+.mark svg{width:22px;height:22px}
+nav a{font-size:14px}
+
+/* hero */
+.hero{text-align:center;padding:72px 0 28px}
+.hero h1{font-size:clamp(40px,7.4vw,80px);line-height:1.04;letter-spacing:-.045em}
+.hero h1 span{background:linear-gradient(90deg,var(--tint),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(19px,2.4vw,24px);line-height:1.35;color:var(--ink2);margin:16px auto 0;max-width:620px;letter-spacing:-.02em}
+
+/* the card */
+.card{background:var(--card);border-radius:var(--r);box-shadow:0 0 0 .5px var(--sep),0 20px 50px -20px rgba(0,0,0,.18);padding:var(--pad);margin:28px auto 0;max-width:720px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--fill);padding:3px;border-radius:calc(var(--r) - var(--pad))}
+.seg button{border:0;background:transparent;border-radius:calc(var(--r) - var(--pad) - 3px);min-height:44px;font-size:15px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,box-shadow .2s}
+.seg button svg{width:17px;height:17px;flex:none}
+.seg button[aria-selected=true]{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);font-weight:600}
+@media(max-width:560px){.seg button{flex-direction:column;gap:2px;font-size:12px;min-height:54px}}
+.pane{padding:14px}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;border-radius:calc(var(--r) - var(--pad) - 4px);background:var(--bg2);min-height:220px;padding:28px 18px;cursor:pointer;transition:background .2s,transform .2s}
+.drop:hover{background:color-mix(in srgb,var(--tint) 6%,var(--bg2))}
+.drop.over{background:color-mix(in srgb,var(--tint) 12%,var(--bg2));transform:scale(.99)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop .ico{width:56px;height:56px;border-radius:16px;background:var(--tint);display:grid;place-items:center;margin-bottom:8px}
+.drop .ico svg{width:28px;height:28px}
+.drop strong{font-size:21px;font-weight:600;letter-spacing:-.03em}
+.drop span{font-size:15px;color:var(--ink2);max-width:420px}
+.drop .pill{margin-top:10px;background:var(--tint);color:#fff;border-radius:980px;padding:10px 20px;font-size:15px;font-weight:500}
+.thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.thumbs figure{margin:0;flex:none;width:58px}
+.thumbs img{width:58px;height:104px;object-fit:cover;object-position:top;border-radius:10px;display:block;box-shadow:0 0 0 .5px var(--sep)}
+.thumbs figcaption{font-size:11px;color:var(--ink2);text-align:center;margin-top:3px}
+textarea,input[type=url],select{width:100%;font:inherit;font-size:17px;padding:14px 16px;border-radius:14px;border:0;background:var(--bg2);color:var(--ink);box-shadow:inset 0 0 0 .5px var(--sep)}
+textarea{min-height:170px;resize:vertical;line-height:1.45}
+textarea:focus,input:focus,select:focus{outline:none;box-shadow:inset 0 0 0 2px var(--tint)}
+.lbl{font-size:13px;color:var(--ink2);margin:0 4px 8px;display:block}
+.hint{font-size:13px;color:var(--ink2);margin:10px 4px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.btn{border:0;border-radius:980px;padding:11px 20px;min-height:44px;font-size:15px;font-weight:500;cursor:pointer;background:var(--fill);color:var(--tint)}
+.btn.fill{background:var(--tint);color:#fff}
+.btn.big{width:100%;min-height:52px;font-size:17px;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:not(:disabled):active{transform:scale(.98)}
+.link{border:0;background:none;color:var(--tint);font-size:15px;cursor:pointer;min-height:44px;padding:0 4px}
+.prog{height:4px;border-radius:4px;background:var(--fill);overflow:hidden;margin:12px 4px 0}
+.prog i{display:block;height:100%;width:0;background:var(--tint);transition:width .3s}
+
+/* your songs */
+#listWrap{border-top:.5px solid var(--sep);margin:6px 4px 0;padding:16px 10px 10px}
+.lh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.lh h2{font-size:22px;letter-spacing:-.03em}
+.lh h2 small{font-size:15px;font-weight:500;color:var(--ink2);margin-left:6px}
+.songs{list-style:none;margin:0 0 14px;padding:0;max-height:300px;overflow:auto;border-radius:14px;background:var(--bg2)}
+.songs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 6px 8px 12px;position:relative}
+.songs li+li::before{content:"";position:absolute;top:0;left:60px;right:0;border-top:.5px solid var(--sep)}
+.songs .t{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songs .a{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songs .x{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--ink2);font-size:22px;line-height:1;cursor:pointer}
+.songs .x:hover{background:var(--fill);color:var(--pink)}
+.tile{width:36px;height:36px;border-radius:7px;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;flex:none;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.15)}
+.tile img{width:100%;height:100%;object-fit:cover}
+.note{font-size:13px;color:var(--ink2);margin:0 4px 12px;min-height:1em}
+.note.bad{color:var(--pink)}
+#runNote{text-align:center}
+
+/* results */
+.results{background:var(--bg2);margin-top:64px;padding:64px 0 72px}
+.results .head{text-align:center;margin-bottom:28px}
+.results .head h2{font-size:clamp(32px,5vw,48px);letter-spacing:-.04em;line-height:1.08}
+.results .head p{color:var(--ink2);font-size:19px;margin:10px 0 0}
+.stats{display:flex;justify-content:center;gap:clamp(20px,6vw,64px);margin:26px 0 30px;flex-wrap:wrap}
+.stats div{text-align:center}
+.stats b{display:block;font-size:clamp(30px,5vw,44px);font-weight:700;letter-spacing:-.04em;line-height:1.05}
+.stats span{font-size:13px;color:var(--ink2)}
+.tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 28px;background:var(--card);border-radius:20px;padding:14px 20px;margin-bottom:16px;box-shadow:0 0 0 .5px var(--sep)}
+.tune label{font-size:13px;color:var(--ink2);display:block}
+.tune label b{color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
+.check{display:flex!important;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:15px!important;color:var(--ink)!important;cursor:pointer}
+.check input{appearance:none;width:51px;height:31px;border-radius:31px;background:var(--fill);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.check input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:transform .2s}
+.check input:checked{background:#34c759}.check input:checked::after{transform:translateX(20px)}
+.check input:disabled{opacity:.5}
+.check.off{opacity:.5}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.group{background:var(--card);border-radius:20px;box-shadow:0 0 0 .5px var(--sep);overflow:hidden}
+.group h3{font-size:13px;font-weight:600;color:var(--ink2);text-transform:none;padding:14px 18px 6px}
+#recs{list-style:none;margin:0;padding:0 0 6px}
+#recs li{display:grid;grid-template-columns:22px 52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 14px 9px 12px;position:relative;animation:in .45s both}
+#recs li+li::before{content:"";position:absolute;top:0;left:98px;right:0;border-top:.5px solid var(--sep)}
+#recs li.empty{display:block;color:var(--ink2);padding:24px 18px}
+#recs .n{font-size:13px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
+#recs .tile{width:52px;height:52px;border-radius:9px;font-size:20px}
+#recs .song b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#recs .song span{display:block;font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#recs .why{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);margin-top:2px}
+#recs .why i{display:block;height:4px;border-radius:4px;background:var(--tint);flex:none}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){#recs li{animation:none}*{transition:none!important}}
+.links{display:flex;gap:6px;align-items:center}
+.links a,.play{font-size:13px;font-weight:600;border-radius:980px;padding:6px 12px;min-height:32px;display:inline-flex;align-items:center;background:var(--fill);color:var(--tint);border:0;cursor:pointer}
+.play{width:32px;padding:0;justify-content:center;background:var(--tint);color:#fff}
+@media(max-width:600px){#recs li{grid-template-columns:48px minmax(0,1fr)}#recs .n{display:none}#recs .tile{width:48px;height:48px}#recs li+li::before{left:72px}.links{grid-column:2}}
+.twins{list-style:none;margin:0;padding:4px 18px 16px;display:grid;gap:14px}
+.twins .top{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
+.twins .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.twins .top b a{color:inherit}
+.twins .top span{color:var(--ink2);flex:none;font-size:13px}
+.meter{height:6px;border-radius:6px;background:var(--fill);overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--tint),var(--pink))}
+.side{display:grid;gap:16px}
+.copyrow{padding:6px 14px 14px}
+details{padding:0 18px 16px;font-size:15px;color:var(--ink2)}
+summary{cursor:pointer;color:var(--tint);min-height:44px;display:flex;align-items:center;font-size:15px}
+details p{margin:0 0 10px}
+.vs{display:grid;gap:8px;margin:10px 0 12px}
+.vs div{display:grid;grid-template-columns:110px minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:13px}
+.vs i{display:block;height:8px;border-radius:8px}
+.vs b{color:var(--ink);text-align:right}
+footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px solid var(--sep)}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="7.5" fill="#0071e3"/><circle cx="15" cy="12" r="7.5" fill="#ff375f" fill-opacity=".85"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg>Playlist Twin</span>
+  <a href="#how">How it works</a>
+</div></nav>
+
+<header class="wrap hero">
+  <h1>Find exactly what you're <span>looking for.</span></h1>
+  <p>Add your playlist. We find real playlists most like yours and bring back the songs you're missing.</p>
+
+  <div class="card" style="text-align:left">
+    <div class="seg" role="tablist" aria-label="How to add your playlist">
+      <button role="tab" aria-selected="true" aria-controls="w-shots" id="tab-shots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>Screenshots</button>
+      <button role="tab" aria-selected="false" aria-controls="w-paste" id="tab-paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Type</button>
+      <button role="tab" aria-selected="false" aria-controls="w-file" id="tab-file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></svg>File</button>
+      <button role="tab" aria-selected="false" aria-controls="w-link" id="tab-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 10c3-1 6-.8 8.2.8M8.6 13.4c2.5-.6 4.7-.4 6.4.7M9.2 16.6c1.8-.4 3.3-.3 4.6.4"/></svg>Spotify</button>
+    </div>
+
+    <div class="pane" role="tabpanel" id="w-shots">
+      <label class="drop" id="drop">
+        <input type="file" id="shots" accept="image/*" multiple>
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></span>
+        <strong>Drop your playlist screenshots</strong>
+        <span>From any music app. Scroll and screenshot each screen. Overlaps are fine, repeats are skipped.</span>
+        <span class="pill">Choose screenshots</span>
+      </label>
+      <div class="prog" id="shotProg" hidden><i></i></div>
+      <p class="hint" id="shotNote"></p>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <div class="pane" role="tabpanel" id="w-paste" hidden>
+      <label for="paste" class="lbl">One song per line, Artist - Title</label>
+      <textarea id="paste" placeholder="Arctic Monkeys - Do I Wanna Know?&#10;Frank Ocean - Thinkin Bout You&#10;Phoenix - 1901"></textarea>
+      <div class="row"><button class="btn fill" id="pasteAdd">Add songs</button><button class="link" id="sample">Try a sample playlist</button></div>
+    </div>
+    <div class="pane" role="tabpanel" id="w-file" hidden>
+      <label class="drop" style="min-height:170px">
+        <input type="file" id="file" accept=".csv,.txt,.tsv,text/csv,text/plain">
+        <strong>Choose a playlist file</strong>
+        <span>A .csv from exportify.app, an Apple Music export (File › Library › Export Playlist), or a TuneMyMusic CSV for Pandora, YouTube Music and Tidal.</span>
+        <span class="pill">Choose file</span>
+      </label>
+      <p class="hint" id="fileNote"></p>
+    </div>
+    <div class="pane" role="tabpanel" id="w-link" hidden>
+      <button class="btn fill big" id="spLogin">Continue with Spotify</button>
+      <select id="spPick" hidden aria-label="Your Spotify playlists"></select>
+      <p class="hint" id="spNote">Reads only your own playlists. Nothing is saved.</p>
+      <label for="deezerUrl" class="lbl" style="margin-top:22px">Or paste a public Deezer playlist link</label>
+      <input type="url" id="deezerUrl" placeholder="https://www.deezer.com/playlist/…">
+      <div class="row"><button class="btn" id="deezerAdd">Add from Deezer</button></div>
+    </div>
+
+    <div id="listWrap" hidden>
+      <div class="lh"><h2>Your songs <small id="count">0</small></h2><button class="link" id="clear">Clear</button></div>
+      <ul class="songs" id="songs"></ul>
+      <p class="note" id="note" role="status"></p>
+      <button class="btn fill big" id="go" disabled>Find my songs</button>
+    </div>
+    <div class="prog" id="runProg" hidden><i></i></div>
+    <p class="hint" id="runNote"></p>
+  </div>
+</header>
+
+<section class="results" id="results" hidden>
+  <div class="wrap">
+    <div class="head"><h2>Made for your playlist.</h2><p>Songs your closest playlist twins love that you don't have yet.</p></div>
+    <div class="stats" id="stats"></div>
+    <div class="tune">
+      <div><label for="disc">Discovery · <b id="discLabel">Balanced</b></label><input type="range" id="disc" min="0" max="80" value="20"></div>
+      <div><label for="perArtist">Songs per artist · <b id="paLabel">3</b></label><input type="range" id="perArtist" min="1" max="6" value="3"></div>
+      <label class="check">Only new artists<input type="checkbox" id="newOnly"></label>
+      <label class="check" id="liveWrap">Search Deezer live<input type="checkbox" id="srcLive"></label>
+    </div>
+    <div class="grid">
+      <div class="group"><h3>Recommended</h3><ol id="recs"></ol>
+        <div class="copyrow"><button class="btn" id="copy">Copy list</button><textarea id="copyBox" hidden readonly aria-label="Recommendations to copy" style="margin-top:10px"></textarea></div>
+      </div>
+      <div class="side">
+        <div class="group"><h3>Your closest twins</h3><ol class="twins" id="twins"></ol></div>
+        <div class="group" id="how"><h3>How it works</h3>
+          <details><summary>Why big playlists don't win</summary>
+            <p>A 1,000-song "everything" playlist shares songs with anyone. In our test, giant playlists took this share of the top-10 matches:</p>
+            <div class="vs"><div><span>Counting matches</span><i style="width:88%;background:var(--pink)"></i><b>88%</b></div><div><span>Playlist Twin</span><i style="width:36%;background:var(--tint)"></i><b>36%</b></div></div>
+            <p>Each match is scored as rarity-weighted shared songs ÷ (your size<sup>0.5</sup> × their size<sup>0.75</sup>). Rare shared songs count more than hits. Your 60 closest twins then vote for the songs you don't have.</p>
+            <p>On 400 real playlists with half their songs hidden, it found 36% of the hidden songs in its top 50, versus 6% for "most popular songs".</p>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="live.js"></script>
+<script src="ocr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
