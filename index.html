@@ -164,7 +164,7 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 .chev{width:16px;height:16px;color:var(--ink2);flex:none}
 .back{border:0;background:none;color:var(--tint);font:inherit;font-size:17px;padding:4px 0 12px;cursor:pointer}
 .ph{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:0 0 14px}
-.btn.spot{background:#1db954;color:#fff}.btn.dz{background:var(--fill);color:var(--ink);margin-top:12px}
+.btn.spot{background:#1db954;color:#fff}.btn.yt,.btn.am{background:var(--fill);color:var(--ink);margin-top:12px}.btn.dz{background:var(--fill);color:var(--ink);margin-top:12px}
 .inrow{display:flex;gap:8px}.inrow input{flex:1}
 .pick{list-style:none;margin:12px 0 0;padding:0;background:var(--bg2);border-radius:16px;overflow:hidden;max-height:420px;overflow-y:auto}
 .pick li{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;min-height:60px}
@@ -199,7 +199,7 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
   <div class="card" style="text-align:left">
     <div id="ways">
       <button class="btn fill big" id="wayPlaylist" type="button">Use a playlist</button>
-      <p class="sub">From Spotify or Deezer</p>
+      <p class="sub">Spotify, YouTube Music, Apple Music or Deezer</p>
       <div class="or"><span>or</span></div>
       <div class="ways">
         <button class="way" type="button" data-pane="w-shots"><span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg></span><span class="wt"><b>Screenshots</b><small>Apple Music, YouTube Music or any app</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -221,6 +221,14 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
         <ul class="pick" id="dzPick" hidden></ul>
         <p class="hint" id="dzNote"></p>
       </div>
+      <button class="btn big yt" id="ytOpen" type="button">Use a YouTube Music playlist</button>
+      <div id="ytBox" hidden>
+        <label for="ytUrl" class="lbl">Paste a YouTube Music playlist link (tap ⋯ › Share › Copy link)</label>
+        <div class="inrow"><input type="url" id="ytUrl" placeholder="https://music.youtube.com/playlist?list=…"><button class="btn fill" id="ytGo" type="button">Go</button></div>
+        <p class="hint" id="ytNote"></p>
+      </div>
+      <button class="btn big am" id="amOpen" type="button">Use an Apple Music playlist</button>
+      <p class="hint" id="amNote" hidden>Apple doesn’t let free websites read playlists, so take screenshots of your Apple Music playlist instead. It only takes a moment. <button class="link" id="amShots" type="button">Add screenshots</button></p>
       <div class="usebar" id="useBar" hidden><button class="btn fill big" id="usePl" type="button">Use this playlist</button></div>
     </div>
 
@@ -302,10 +310,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=10"></script>
-<script src="engine.js?v=10"></script>
-<script src="live.js?v=10"></script>
-<script src="ocr.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="engine.js?v=11"></script>
+<script src="live.js?v=11"></script>
+<script src="ocr.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

@@ -204,6 +204,26 @@
     } catch (e) { $('dzNote').textContent = 'Deezer didn’t answer. Try again in a moment.'; }
   });
 
+  // YouTube Music: public playlists, read with a free API key
+  $('ytOpen').addEventListener('click', () => { $('ytBox').hidden = false; $('ytUrl').focus(); });
+  $('ytGo').addEventListener('click', async () => {
+    const m = ($('ytUrl').value || '').match(/[?&]list=([A-Za-z0-9_-]+)/);
+    if (!m) { $('ytNote').textContent = 'Paste a link like music.youtube.com/playlist?list=…'; return; }
+    if (!CFG.youtubeApiKey) { $('ytNote').innerHTML = 'YouTube Music links are almost ready. For now, <button class="link" type="button" id="ytShots">use screenshots</button>.'; $('ytShots').onclick = () => show('w-shots'); return; }
+    $('ytGo').disabled = true; $('ytNote').textContent = 'Getting your songs…';
+    try {
+      const list = await Live.youtubePlaylistTracks(CFG.youtubeApiKey, m[1]);
+      if (!list.length) throw new Error('That playlist looks empty.');
+      clearSongs(); state.source = { kind: 'youtube', id: m[1], name: 'your YouTube Music playlist' };
+      addedMsg(addSongs(list, 'YouTube Music playlist'), 'YouTube Music'); $('ytNote').textContent = '';
+      await run();
+    } catch (e) { $('ytNote').textContent = e.message; }
+    finally { $('ytGo').disabled = false; }
+  });
+  // Apple Music: Apple charges sites to read playlists, so send people to screenshots
+  $('amOpen').addEventListener('click', () => { $('amNote').hidden = false; });
+  $('amShots').addEventListener('click', () => show('w-shots'));
+
   // Spotify
   let spToken = null, spMe = null;
   async function initSpotify() {

@@ -166,6 +166,27 @@
     return out;
   }
 
+  // ---------------- YouTube Music (public playlists, YouTube Data API key) ----------------
+  const YT_JUNK = /\s*[\(\[][^\)\]]*(official|video|audio|lyric|visualizer|visualiser|hd|4k|mv|m\/v|explicit|clean)[^\)\]]*[\)\]]/ig;
+  function ytSong(sn) {
+    let title = String(sn.title || '').replace(YT_JUNK, '').trim(), artist = String(sn.videoOwnerChannelTitle || '').replace(/\s+-\s+Topic$/i, '').replace(/VEVO$/i, '').trim();
+    const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    if (m && !/\s-\sTopic$/i.test(sn.videoOwnerChannelTitle || '')) { artist = m[1].trim(); title = m[2].trim(); }
+    return title && !/^(deleted|private) video$/i.test(title) ? { title, artist } : null;
+  }
+  async function youtubePlaylistTracks(key, id, max) {
+    const out = []; let page = '';
+    for (let n = 0; n < 20; n++) {
+      const r = await fetch('https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(key) + (page ? '&pageToken=' + page : ''));
+      if (r.status === 404) throw new Error('YouTube couldn’t find that playlist. Make sure it’s public or unlisted.');
+      if (!r.ok) throw new Error('YouTube error ' + r.status);
+      const j = await r.json();
+      for (const it of j.items || []) { const t = ytSong(it.snippet || {}); if (t) out.push(t); }
+      page = j.nextPageToken; if (!page || out.length >= (max || 1000)) break;
+    }
+    return out;
+  }
+
   // ---------------- Spotify (Authorization Code with PKCE, browser only) ----------------
   const SP_SCOPES = 'playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
   function b64url(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -243,5 +264,5 @@
     return out;
   }
 
-  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, deezerUserPlaylists, spotifyLogin, spotifyHandleRedirect, spotifyMe, spotifyMyPlaylists, spotifyPlaylistTracks, spotifyFindTrack, spotifyAddToPlaylist };
+  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, deezerUserPlaylists, youtubePlaylistTracks, spotifyLogin, spotifyHandleRedirect, spotifyMe, spotifyMyPlaylists, spotifyPlaylistTracks, spotifyFindTrack, spotifyAddToPlaylist };
 })(typeof self !== 'undefined' ? self : this);
