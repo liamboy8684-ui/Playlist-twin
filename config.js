@@ -5,6 +5,6 @@ window.PT_CONFIG = {
   // Free YouTube Data API key (restricted to this site) for reading public YouTube Music playlists
   youtubeApiKey: 'AIzaSyBbJL9ku5XXENz0c3h9zoVLAWrPilgynsI',
   // Free Supabase project for playlists that visitors choose to share (URL and publishable/anon key)
-  supabaseUrl: '',
-  supabaseKey: ''
+  supabaseUrl: 'https://vtqaiajkfyvgfhxtnngo.supabase.co',
+  supabaseKey: 'sb_publishable_hmRlbYb9x9H2lqyuNXjcPA_1YTr38HJ'
 };

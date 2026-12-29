@@ -167,7 +167,7 @@
   }
 
   // ---------------- Shared playlists (opt-in, stored in the site owner's free Supabase table) ----------------
-  function sbHeaders(cfg) { return { apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey, 'Content-Type': 'application/json' }; }
+  function sbHeaders(cfg) { const h = { apikey: cfg.supabaseKey, 'Content-Type': 'application/json' }; if (!/^sb_/.test(cfg.supabaseKey)) h.Authorization = 'Bearer ' + cfg.supabaseKey; return h; } // new sb_ keys go in apikey only
   async function sharedLoad(cfg, max) {
     if (!cfg.supabaseUrl || !cfg.supabaseKey) return null;
     const r = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/shared_playlists?select=id,name,songs&order=id.desc&limit=' + (max || 5000), { headers: sbHeaders(cfg) });
