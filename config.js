@@ -3,5 +3,5 @@
 window.PT_CONFIG = {
   spotifyClientId: '3483743acf5c45ccb590dce659bb09e4',
   // Free YouTube Data API key (restricted to this site) for reading public YouTube Music playlists
-  youtubeApiKey: ''
+  youtubeApiKey: 'AIzaSyBbJL9ku5XXENz0c3h9zoVLAWrPilgynsI'
 };

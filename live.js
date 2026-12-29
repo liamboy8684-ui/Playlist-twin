@@ -171,7 +171,12 @@
   function ytSong(sn) {
     let title = String(sn.title || '').replace(YT_JUNK, '').trim(), artist = String(sn.videoOwnerChannelTitle || '').replace(/\s+-\s+Topic$/i, '').replace(/VEVO$/i, '').trim();
     const m = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-    if (m && !/\s-\sTopic$/i.test(sn.videoOwnerChannelTitle || '')) { artist = m[1].trim(); title = m[2].trim(); }
+    if (m && !/\s-\sTopic$/i.test(sn.videoOwnerChannelTitle || '')) {
+      const low = x => x.toLowerCase().replace(/[^a-z0-9]/g, ''), ch = low(artist), a = low(m[1]), b = low(m[2]);
+      // "Song - Artist" when the right side names the channel, otherwise the usual "Artist - Song"
+      if (ch && (b.includes(ch) || ch.includes(b.split(/feat|ft|,|&/)[0] || '\u0000')) && !(a.includes(ch))) { title = m[1].trim(); artist = m[2].trim(); }
+      else { artist = m[1].trim(); title = m[2].trim(); }
+    }
     return title && !/^(deleted|private) video$/i.test(title) ? { title, artist } : null;
   }
   async function youtubePlaylistTracks(key, id, max) {
