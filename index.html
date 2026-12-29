@@ -180,6 +180,9 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 #again{display:block;margin:0 auto 6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:90vw}
 .howsec{margin:40px auto 0;max-width:720px}.howsec .group{padding:6px 18px 14px}.howsec p{font-size:15px;line-height:1.45;color:var(--ink2)}
+.sharebox{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 14%,var(--card)),color-mix(in srgb,var(--pink) 12%,var(--card)));border-radius:20px;padding:16px 18px;margin:0 0 16px;box-shadow:0 0 0 .5px var(--sep)}
+.sharebox b{font-size:17px}.sharebox p{margin:4px 0 0;font-size:14px;color:var(--ink2)}.sharebox div{flex:1}.sharebox .btn{flex:none}
+@media(max-width:520px){.sharebox{flex-direction:column;align-items:stretch;text-align:left}}
 </style>
 </head>
 <body>
@@ -275,6 +278,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
     <div class="head"><button class="back" id="again" type="button">‹ Try another playlist</button><h2 id="resTitle">Made for your playlist</h2><p id="plusHint">Tap + to save a song you like.</p></div>
     <p class="statline" id="stats"></p>
     <div class="loading" id="loading" hidden>Finding your songs…</div>
+    <div class="sharebox" id="shareBox" hidden>
+      <div><b>Help make the picks better</b><p id="shareNote">This helps make our recommendations better. Please share your playlist. Only the song names are shared.</p></div>
+      <button class="btn fill" id="share" type="button">Share my playlist</button>
+    </div>
     <div class="tune" id="adjust">
       <div><label for="disc"><span>Popular</span><b id="discLabel">Balanced</b><span>Hidden gems</span></label><input type="range" id="disc" min="0" max="80" value="20" aria-label="Popular to hidden gems"></div>
       <div><label for="perArtist">Songs per artist · <b id="paLabel">3</b></label><input type="range" id="perArtist" min="1" max="6" value="3"></div>
@@ -305,10 +312,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=14"></script>
-<script src="engine.js?v=14"></script>
-<script src="live.js?v=14"></script>
-<script src="ocr.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="config.js?v=16"></script>
+<script src="engine.js?v=16"></script>
+<script src="live.js?v=16"></script>
+<script src="ocr.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

@@ -166,6 +166,31 @@
     return out;
   }
 
+  // ---------------- Shared playlists (opt-in, stored in the site owner's free Supabase table) ----------------
+  function sbHeaders(cfg) { return { apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey, 'Content-Type': 'application/json' }; }
+  async function sharedLoad(cfg, max) {
+    if (!cfg.supabaseUrl || !cfg.supabaseKey) return null;
+    const r = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/shared_playlists?select=id,name,songs&order=id.desc&limit=' + (max || 5000), { headers: sbHeaders(cfg) });
+    if (!r.ok) throw new Error('Shared playlists error ' + r.status);
+    const rows = await r.json(), tracks = [], keyIdx = new Map(), playlists = [];
+    for (const row of rows) {
+      const t = [];
+      for (const s of Array.isArray(row.songs) ? row.songs : []) {
+        if (!Array.isArray(s) || !s[0]) continue;
+        const tr = { title: String(s[0]).slice(0, 200), artist: String(s[1] || '').slice(0, 200) }, k = root.RecEngine.songKey(tr.title, tr.artist);
+        let i = keyIdx.get(k); if (i === undefined) { i = tracks.length; keyIdx.set(k, i); tracks.push(tr); }
+        t.push(i);
+      }
+      if (t.length >= 5) playlists.push({ name: String(row.name || 'Shared playlist').slice(0, 100), t, src: 'shared:' + row.id });
+    }
+    return { tracks, playlists };
+  }
+  async function sharedSave(cfg, name, source, songs) {
+    const body = JSON.stringify({ name: String(name || 'Shared playlist').slice(0, 100), source, songs: songs.slice(0, 500).map(s => [String(s.title).slice(0, 200), String(s.artist || '').slice(0, 200)]) });
+    const r = await fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/shared_playlists', { method: 'POST', headers: Object.assign(sbHeaders(cfg), { Prefer: 'return=minimal' }), body });
+    if (!r.ok) throw new Error('Couldn’t share (' + r.status + ')');
+  }
+
   // ---------------- YouTube Music (public playlists, YouTube Data API key) ----------------
   const YT_JUNK = /\s*[\(\[][^\)\]]*(official|video|audio|lyric|visualizer|visualiser|hd|4k|mv|m\/v|explicit|clean)[^\)\]]*[\)\]]/ig;
   function ytSong(sn) {
@@ -269,5 +294,5 @@
     return out;
   }
 
-  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, deezerUserPlaylists, youtubePlaylistTracks, spotifyLogin, spotifyHandleRedirect, spotifyMe, spotifyMyPlaylists, spotifyPlaylistTracks, spotifyFindTrack, spotifyAddToPlaylist };
+  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, deezerUserPlaylists, youtubePlaylistTracks, sharedLoad, sharedSave, spotifyLogin, spotifyHandleRedirect, spotifyMe, spotifyMyPlaylists, spotifyPlaylistTracks, spotifyFindTrack, spotifyAddToPlaylist };
 })(typeof self !== 'undefined' ? self : this);

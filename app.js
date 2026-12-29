@@ -279,9 +279,20 @@
   function updateSaved() {
     $('copy').textContent = saved.size ? `Copy ${saved.size} saved song${saved.size > 1 ? 's' : ''}` : 'Copy list';
   }
+  $('share').addEventListener('click', async () => {
+    $('share').disabled = true; $('share').textContent = 'Sharing…';
+    try { await Live.sharedSave(CFG, state.name, (state.source && state.source.kind) || 'other', state.songs); $('share').textContent = 'Shared, thank you'; $('shareNote').textContent = 'Your playlist is now part of the archive. Thanks for helping everyone get better picks.'; }
+    catch (e) { $('share').disabled = false; $('share').textContent = 'Share my playlist'; toast(e.message); }
+  });
   $('again').addEventListener('click', () => { clearSongs(); state.source = null; $('results').hidden = true; document.body.classList.remove('res'); show(null); window.scrollTo(0, 0); });
 
   // ---------- run ----------
+  function combine(a, b) {
+    if (!a || !a.playlists.length) return b && b.playlists.length ? b : null;
+    if (!b || !b.playlists.length) return a;
+    const off = a.tracks.length;
+    return { tracks: a.tracks.concat(b.tracks), playlists: a.playlists.concat(b.playlists.map(p => ({ name: p.name, src: p.src, t: p.t.map(i => i + off) }))) };
+  }
   async function run() {
     if (!state.songs.length) return;
     const useLive = $('srcLive').checked && state.liveOK;
@@ -302,10 +313,13 @@
       if (!state.seedIndex && state.seedJob) { say('Loading the playlist archive…'); await state.seedJob; }
       const empty = { tracks: [], playlists: [], df: new Int32Array(0), postings: { get: () => undefined }, N: 1, maxDf: 1, keyToId: new Map(), isrcToId: new Map() };
       const baseIdx = state.seedIndex || empty;
-      state.index = useLive && state.live ? E.extendIndex(baseIdx, state.live) : baseIdx;
+      const extra = combine(useLive ? state.live : null, state.shared);
+      state.index = extra ? E.extendIndex(baseIdx, extra) : baseIdx;
       state.matched = E.matchUserTracks(state.index, state.songs);
       state.excludeSet = state.exclude ? new Set(state.index.playlists.map((p, i) => (p.src === state.exclude ? i : -1)).filter(i => i >= 0)) : null;
       $('loading').hidden = true;
+      const canShare = CFG.supabaseUrl && CFG.supabaseKey && !(state.source && state.source.kind === 'spotify') && state.songs.length >= 5 && !String(state.exclude || '').startsWith('seed:');
+      $('shareBox').hidden = !canShare; $('shareNote').textContent = 'This helps make our recommendations better. Please share your playlist. Only the song names are shared.'; $('share').disabled = false; $('share').textContent = 'Share my playlist';
       $('plusHint').textContent = state.source && state.source.kind === 'spotify' && state.source.owned ? `Tap + to add a song to “${state.source.name}” on Spotify.` : 'Tap + to save a song you like, then copy your saved songs.';
       render();
     } catch (e) { say('Something went wrong: ' + e.message); }
@@ -397,6 +411,7 @@
     if (d.paste) $('paste').value = d.paste;
     $('disc').dispatchEvent(new Event('input'));
     const seedJob = state.seedJob = loadSeed().catch(e => { $('loadNote').textContent = 'The playlist archive could not load: ' + e.message; });
+    if (typeof Live !== 'undefined' && Live.sharedLoad) Live.sharedLoad(CFG).then(c => { state.shared = c; }).catch(() => {});
     state.liveOK = typeof Live !== 'undefined' && await Live.deezerAvailable();
     $('srcLive').disabled = !state.liveOK; $('srcLive').checked = state.liveOK;
     $('liveWrap').classList.toggle('off', !state.liveOK);

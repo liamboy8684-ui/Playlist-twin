@@ -3,5 +3,8 @@
 window.PT_CONFIG = {
   spotifyClientId: '3483743acf5c45ccb590dce659bb09e4',
   // Free YouTube Data API key (restricted to this site) for reading public YouTube Music playlists
-  youtubeApiKey: 'AIzaSyBbJL9ku5XXENz0c3h9zoVLAWrPilgynsI'
+  youtubeApiKey: 'AIzaSyBbJL9ku5XXENz0c3h9zoVLAWrPilgynsI',
+  // Free Supabase project for playlists that visitors choose to share (URL and publishable/anon key)
+  supabaseUrl: '',
+  supabaseKey: ''
 };
