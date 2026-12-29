@@ -155,8 +155,19 @@
     return lookCache.get(k);
   }
 
+  async function deezerUserPlaylists(userId) {
+    const out = []; let url = DZ + '/user/' + encodeURIComponent(userId) + '/playlists?limit=100';
+    for (let n = 0; url && n < 5; n++) {
+      const j = await jsonp(url.replace(/[&?](output|callback)=[^&]*/g, ''));
+      if (j && j.error) throw new Error(j.error.message || 'Deezer error');
+      for (const p of (j && j.data) || []) out.push({ id: String(p.id), name: p.title, size: p.nb_tracks, image: p.picture_medium || p.picture_small || '' });
+      url = j && j.next;
+    }
+    return out;
+  }
+
   // ---------------- Spotify (Authorization Code with PKCE, browser only) ----------------
-  const SP_SCOPES = 'playlist-read-private playlist-read-collaborative';
+  const SP_SCOPES = 'playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private';
   function b64url(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function redirectUri() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 
@@ -181,18 +192,42 @@
     return j.access_token;
   }
 
-  async function spGet(token, url) {
-    const r = await fetch(url.startsWith('http') ? url : 'https://api.spotify.com/v1' + url, { headers: { Authorization: 'Bearer ' + token } });
-    if (r.status === 401) { sessionStorage.removeItem('sp_token'); throw new Error('Spotify session expired. Sign in again.'); }
-    if (r.status === 403) throw new Error('Spotify refused. A development-mode app only works for its owner and the users added in the Spotify dashboard.');
-    if (!r.ok) throw new Error('Spotify error ' + r.status);
-    return r.json();
+  const spErr = (msg, code) => Object.assign(new Error(msg), { code });
+  async function spCall(token, url, init) {
+    const r = await fetch(url.startsWith('http') ? url : 'https://api.spotify.com/v1' + url, Object.assign({}, init, { headers: Object.assign({ Authorization: 'Bearer ' + token }, init && init.body ? { 'Content-Type': 'application/json' } : {}) }));
+    if (r.status === 401) { sessionStorage.removeItem('sp_token'); throw spErr('Your Spotify sign-in ran out. Tap Continue with Spotify again.', 401); }
+    if (r.status === 403) throw spErr('Spotify refused this account.', 403);
+    if (!r.ok) throw spErr('Spotify error ' + r.status, r.status);
+    return r.status === 204 ? {} : r.json();
   }
+  const spGet = (token, url) => spCall(token, url);
+
+  async function spotifyMe(token) { const j = await spGet(token, '/me'); return { id: j.id, name: j.display_name || j.id }; }
 
   async function spotifyMyPlaylists(token) {
     const out = []; let url = '/me/playlists?limit=50';
-    while (url) { const j = await spGet(token, url); for (const p of j.items || []) if (p) out.push({ id: p.id, name: p.name, size: (p.items || p.tracks || {}).total }); url = j.next; }
+    while (url) {
+      const j = await spGet(token, url);
+      for (const p of j.items || []) if (p) out.push({ id: p.id, name: p.name, size: (p.items || p.tracks || {}).total, owner: p.owner && p.owner.id, image: p.images && p.images.length ? p.images[p.images.length > 1 ? 1 : 0].url : '' });
+      url = j.next;
+    }
     return out;
+  }
+
+  async function spotifyFindTrack(token, title, artist) {
+    const clean = x => String(x || '').replace(/["]/g, ' ').replace(/\s+-\s+.*$/, '').trim();
+    for (const q of [`track:"${clean(title)}" artist:"${clean(artist).split(',')[0]}"`, clean(title) + ' ' + clean(artist).split(',')[0]]) {
+      const j = await spGet(token, '/search?type=track&limit=5&q=' + encodeURIComponent(q));
+      const t = j.tracks && j.tracks.items && j.tracks.items[0];
+      if (t && t.uri) return t.uri;
+    }
+    return null;
+  }
+
+  async function spotifyAddToPlaylist(token, playlistId, uris) {
+    const body = JSON.stringify({ uris });
+    try { return await spCall(token, '/playlists/' + playlistId + '/items', { method: 'POST', body }); }
+    catch (e) { if (e.code === 404) return spCall(token, '/playlists/' + playlistId + '/tracks', { method: 'POST', body }); throw e; }
   }
 
   async function spotifyPlaylistTracks(token, id) {
@@ -208,5 +243,5 @@
     return out;
   }
 
-  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, spotifyLogin, spotifyHandleRedirect, spotifyMyPlaylists, spotifyPlaylistTracks };
+  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, deezerUserPlaylists, spotifyLogin, spotifyHandleRedirect, spotifyMe, spotifyMyPlaylists, spotifyPlaylistTracks, spotifyFindTrack, spotifyAddToPlaylist };
 })(typeof self !== 'undefined' ? self : this);

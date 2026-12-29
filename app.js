@@ -80,10 +80,15 @@
   const note = (msg, bad) => { $('note').textContent = msg; $('note').className = bad ? 'note bad' : 'note'; };
   const addedMsg = (r, what) => note(`Added ${r.added} songs from ${what}.` + (r.dupes ? ` Skipped ${r.dupes} you already had.` : ''), !r.added);
 
-  // ---------- ways in ----------
-  const tabs = [...document.querySelectorAll('[role=tab]')];
-  const pick = t => { tabs.forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false')); document.querySelectorAll('[role=tabpanel]').forEach(p => (p.hidden = p.id !== t.getAttribute('aria-controls'))); };
-  tabs.forEach(t => t.addEventListener('click', () => pick(t)));
+  // ---------- ways in: one big button, then a short list ----------
+  const panes = ['w-link', 'w-shots', 'w-file', 'w-paste'];
+  const show = id => { $('ways').hidden = !!id; panes.forEach(p => ($(p).hidden = p !== id)); if (id) $(id).scrollIntoView({ block: 'nearest' }); };
+  const pick = el => show(el && el.getAttribute ? (el.getAttribute('data-pane') || 'w-link') : el);
+  $('wayPlaylist').addEventListener('click', () => show('w-link'));
+  document.querySelectorAll('.way').forEach(b => b.addEventListener('click', () => show(b.dataset.pane)));
+  document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => show(null)));
+  let toastT;
+  const toast = msg => { let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2600); };
 
   // screenshots
   const bar = (el, v) => { el.hidden = false; el.firstElementChild.style.width = Math.round(100 * v) + '%'; };
@@ -134,8 +139,8 @@
     const f = e.target.files[0]; if (!f) return;
     const list = E.parsePlaylistText(await readText(f), f.name);
     $('fileNote').textContent = list.length ? '' : `Couldn't find song and artist columns in ${f.name}.`;
-    if (list.length) addedMsg(addSongs(list, f.name.replace(/\.(csv|txt|tsv)$/i, '')), f.name);
     e.target.value = '';
+    if (list.length) { clearSongs(); addedMsg(addSongs(list, f.name.replace(/\.(csv|txt|tsv)$/i, '')), f.name); run(); }
   });
 
   // sample: a real playlist from the archive, hidden from matching so it can't cheat
@@ -158,57 +163,103 @@
     run();
   });
 
-  // Deezer link
-  $('deezerAdd').addEventListener('click', async () => {
-    const m = ($('deezerUrl').value || '').match(/playlist\/(\d+)/);
-    if (!m) { note('Paste a Deezer playlist link like deezer.com/playlist/1234567.', true); return; }
-    if (!state.liveOK) { note('Deezer links work on the hosted site, not in this preview.', true); return; }
-    note('Reading the Deezer playlist…');
-    try { addedMsg(addSongs(await Live.deezerPlaylistTracks(m[1], 1500), 'Deezer playlist'), 'Deezer'); }
-    catch (e) { note('Deezer didn’t answer: ' + e.message, true); }
-  });
+  // ---------- pick a playlist (Spotify or Deezer), then "Use this playlist" ----------
+  let chosen = null; // {kind, id, name, owned}
+  function pickList(ul, items, kind) {
+    ul.hidden = !items.length;
+    ul.innerHTML = items.map((p, i) => `<li data-i="${i}">${p.image && /^https:\/\//.test(p.image) ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : '<span class="ph0"></span>'}<div><b>${esc(p.name || 'Untitled')}</b><small>${p.size != null ? esc(p.size) + ' songs' : ''}</small></div><span class="ck"></span></li>`).join('');
+    ul.onclick = e => {
+      const li = e.target.closest('li'); if (!li) return;
+      document.querySelectorAll('.pick li').forEach(x => x.classList.toggle('sel', x === li));
+      chosen = Object.assign({ kind }, items[+li.dataset.i]);
+      $('useBar').hidden = false;
+    };
+  }
+  async function usePlaylist(p) {
+    if (!p) return;
+    $('usePl').disabled = true; $('usePl').textContent = 'Getting your songs…';
+    try {
+      const list = p.kind === 'spotify' ? await Live.spotifyPlaylistTracks(spToken, p.id) : await Live.deezerPlaylistTracks(p.id, 1500);
+      if (!list.length) throw new Error('That playlist looks empty.');
+      clearSongs();
+      state.source = p;
+      addedMsg(addSongs(list, p.name), p.name || 'your playlist');
+      await run();
+    } catch (e) { $(p.kind === 'spotify' ? 'spNote' : 'dzNote').textContent = e.message; }
+    finally { $('usePl').disabled = false; $('usePl').textContent = 'Use this playlist'; }
+  }
+  $('usePl').addEventListener('click', () => usePlaylist(chosen));
 
-  // Spotify playlist links. Since Feb 2026 Spotify only lets a site read the signed-in person's own playlists,
-  // so a link works after "Continue with Spotify" (for your own playlists); otherwise we explain the 1-minute workaround.
-  $('spUrlGo').addEventListener('click', async () => {
-    const m = ($('spUrl').value || '').match(/playlist[\/:]([A-Za-z0-9]{22})/);
-    const out = $('spUrlNote');
-    if (!m) { out.textContent = 'That doesn’t look like a Spotify playlist link. In Spotify, tap ⋯ › Share › Copy link.'; return; }
-    let token = null; try { token = sessionStorage.getItem('sp_token'); } catch (e) {}
-    if (token && state.liveOK) {
-      out.textContent = 'Reading the playlist from Spotify…';
-      try {
-        const list = await Live.spotifyPlaylistTracks(token, m[1]);
-        if (list.length) { out.textContent = ''; addedMsg(addSongs(list, 'Spotify playlist'), 'Spotify'); return; }
-      } catch (e) { /* fall through to the workaround */ }
-    }
-    out.innerHTML = 'Spotify only lets websites read playlists you sign in to. Quickest way: open <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a>, sign in, tap Export next to this playlist, then upload the file in the <b>File</b> tab. Or screenshot the playlist and use <b>Screenshots</b>.';
+  $('dzOpen').addEventListener('click', () => { $('dzBox').hidden = false; $('deezerUrl').focus(); });
+  $('deezerAdd').addEventListener('click', async () => {
+    const v = $('deezerUrl').value || '', pl = v.match(/playlist\/(\d+)/), pr = v.match(/(?:profile|user)\/(\d+)/);
+    if (!state.liveOK) { $('dzNote').textContent = 'Deezer links work on the public site.'; return; }
+    if (pl) { chosen = { kind: 'deezer', id: pl[1], name: 'Deezer playlist' }; return usePlaylist(chosen); }
+    if (!pr) { $('dzNote').textContent = /link\.deezer|page\.link/.test(v) ? 'Open that short link in your browser first, then copy the full deezer.com address.' : 'Paste a link like deezer.com/playlist/1234 or deezer.com/profile/1234.'; return; }
+    $('dzNote').textContent = 'Getting your playlists…';
+    try {
+      const pls = await Live.deezerUserPlaylists(pr[1]);
+      $('dzNote').textContent = pls.length ? 'Tap the playlist you want.' : 'No public playlists on that profile.';
+      pickList($('dzPick'), pls, 'deezer');
+    } catch (e) { $('dzNote').textContent = 'Deezer didn’t answer. Try again in a moment.'; }
   });
 
   // Spotify
+  let spToken = null, spMe = null;
   async function initSpotify() {
     const id = CFG.spotifyClientId;
     if (!id || !state.liveOK) {
       $('spLogin').disabled = true;
-      $('spNote').textContent = !state.liveOK ? 'Spotify sign-in works on the public site. Here, use screenshots or an exportify.app file.' : 'Spotify sign-in is coming soon. For now, paste a link above or use screenshots.';
+      $('spNote').textContent = !state.liveOK ? 'Spotify sign-in works on the public site.' : 'Spotify sign-in is coming soon.';
       return;
     }
     $('spLogin').addEventListener('click', () => Live.spotifyLogin(id));
     try {
-      const token = await Live.spotifyHandleRedirect(id);
-      if (!token) return;
+      const back = /[?&](code|error)=/.test(location.search);
+      if (/[?&]error=/.test(location.search)) { history.replaceState(null, '', location.pathname); show('w-link'); $('spNote').textContent = 'Spotify sign-in was cancelled.'; return; }
+      spToken = await Live.spotifyHandleRedirect(id);
+      if (!spToken) return;
+      if (back) show('w-link');
       $('spLogin').hidden = true;
-      const pls = await Live.spotifyMyPlaylists(token);
-      $('spPick').hidden = false;
-      $('spPick').innerHTML = '<option value="">Pick one of your playlists</option>' + pls.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.size ?? '?')})</option>`).join('');
-      $('spPick').onchange = async () => {
-        const o = $('spPick').selectedOptions[0]; if (!o.value) return;
-        note('Reading your Spotify playlist…');
-        addedMsg(addSongs(await Live.spotifyPlaylistTracks(token, o.value), o.textContent.replace(/\s\(\d+\)$/, '')), 'Spotify');
-      };
-      pick($('tab-link'));
-    } catch (e) { $('spNote').textContent = e.message; }
+      $('spNote').textContent = 'Getting your playlists…';
+      spMe = await Live.spotifyMe(spToken);
+      const pls = await Live.spotifyMyPlaylists(spToken);
+      pls.forEach(p => (p.owned = !!spMe && p.owner === spMe.id));
+      $('spNote').textContent = pls.length ? 'Tap the playlist you want.' : 'No playlists on this Spotify account yet.';
+      pickList($('spPick'), pls, 'spotify');
+    } catch (e) {
+      $('spLogin').hidden = false;
+      $('spNote').innerHTML = e.code === 403
+        ? 'Spotify only lets invited accounts use this site for now. <button class="link" type="button" id="toShots">Use screenshots instead</button>, they work with any app.'
+        : esc(e.message);
+      const t = $('toShots'); if (t) t.onclick = () => show('w-shots');
+    }
   }
+
+  // ---------- + saves a song (adds it straight to your Spotify playlist when you used one) ----------
+  const saved = new Map(); // key -> track
+  $('recs').addEventListener('click', async e => {
+    const b = e.target.closest('.add'); if (!b) return;
+    const r = state.last[+b.closest('li').dataset.i]; if (!r) return;
+    const t = r.track, k = E.songKey(t.title, t.artist);
+    if (saved.has(k)) { saved.delete(k); b.classList.remove('on'); b.textContent = '+'; b.setAttribute('aria-label', 'Save ' + t.title); updateSaved(); return; }
+    const src = state.source;
+    if (src && src.kind === 'spotify' && src.owned && spToken) {
+      b.disabled = true;
+      try {
+        const uri = t.spotify && /^[A-Za-z0-9]{22}$/.test(t.spotify) ? 'spotify:track:' + t.spotify : await Live.spotifyFindTrack(spToken, t.title, t.artist);
+        if (!uri) { toast('Couldn’t find that song on Spotify.'); return; }
+        await Live.spotifyAddToPlaylist(spToken, src.id, [uri]);
+        toast('Added to ' + (src.name || 'your playlist'));
+      } catch (err) { toast(err.code === 403 ? 'Spotify didn’t allow that. Sign in again and try once more.' : 'Couldn’t add it: ' + err.message); return; }
+      finally { b.disabled = false; }
+    }
+    saved.set(k, t); b.classList.add('on'); b.textContent = '✓'; b.setAttribute('aria-label', 'Saved ' + t.title); updateSaved();
+  });
+  function updateSaved() {
+    $('copy').textContent = saved.size ? `Copy ${saved.size} saved song${saved.size > 1 ? 's' : ''}` : 'Copy list';
+  }
+  $('again').addEventListener('click', () => { clearSongs(); state.source = null; $('results').hidden = true; show(null); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
   // ---------- run ----------
   async function run() {
@@ -229,6 +280,7 @@
       state.matched = E.matchUserTracks(state.index, state.songs);
       state.excludeSet = state.exclude ? new Set(state.index.playlists.map((p, i) => (p.src === state.exclude ? i : -1)).filter(i => i >= 0)) : null;
       $('results').hidden = false;
+      $('plusHint').textContent = state.source && state.source.kind === 'spotify' && state.source.owned ? `Tap + to add a song to “${state.source.name}” on Spotify.` : 'Tap + to save a song you like, then copy your saved songs.';
       render();
       $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
       $('runNote').textContent = '';
@@ -258,7 +310,8 @@
         return `<li data-i="${i}"><span class="n">${i + 1}</span>${tile(t)}
           <div class="song"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span>
           <div class="why"><i style="width:${Math.max(8, Math.round(60 * r.score / max))}px"></i>In ${r.support} twin${r.support > 1 ? 's' : ''}${v ? `, like “${esc(v.name || 'Untitled')}”` : ''}</div></div>
-          <div class="links">${t.preview && /^https:\/\//.test(t.preview) ? `<button class="play" data-src="${esc(t.preview)}" aria-label="Play preview">▶</button>` : ''}<a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.apple.com/us/search?term=${q}" target="_blank" rel="noopener">Apple</a></div></li>`;
+          <div class="links">${t.preview && /^https:\/\//.test(t.preview) ? `<button class="play" data-src="${esc(t.preview)}" aria-label="Play preview">▶</button>` : ''}<button class="add${saved.has(E.songKey(t.title, t.artist)) ? ' on' : ''}" type="button" aria-label="Save ${esc(t.title)}">${saved.has(E.songKey(t.title, t.artist)) ? '✓' : '+'}</button></div>
+          <div class="open"><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.apple.com/us/search?term=${q}" target="_blank" rel="noopener">Apple Music</a><a href="https://music.youtube.com/search?q=${q}" target="_blank" rel="noopener">YouTube Music</a></div></li>`;
       }).join('') : '<li class="empty">No new songs with these settings. Raise songs per artist or turn off “only artists I don’t have”.</li>';
     const top = out.neighbours[0] ? out.neighbours[0].sim : 1;
     $('twins').innerHTML = out.neighbours.slice(0, 8).map(n => `<li><div class="top"><b>${n.src && /^https:\/\//.test(n.src) ? `<a href="${esc(n.src)}" target="_blank" rel="noopener">${esc(n.name || 'Untitled')}</a>` : esc(n.name || 'Untitled')}</b><span>${n.shared} of ${n.size} shared</span></div><div class="meter"><i style="width:${Math.max(4, Math.round(100 * n.sim / top))}%"></i></div></li>`).join('') || '<li class="hint">No close twins yet.</li>';
@@ -307,10 +360,10 @@
   });
 
   $('copy').addEventListener('click', async () => {
-    const txt = state.last.map(r => r.track.artist + ' - ' + r.track.title).join('\n');
+    const txt = (saved.size ? [...saved.values()] : state.last.map(r => r.track)).map(t => t.artist + ' - ' + t.title).join('\n');
     try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copied'; }
     catch (e) { $('copyBox').hidden = false; $('copyBox').value = txt; $('copyBox').select(); }
-    setTimeout(() => ($('copy').textContent = 'Copy list'), 1800);
+    setTimeout(updateSaved, 1800);
   });
 
   // ---------- keep work across page updates ----------
