@@ -105,7 +105,7 @@ body.res .hero,body.res .howsec{display:none}body.res .results{margin-top:0;padd
 .stats div{text-align:center}
 .stats b{display:block;font-size:clamp(30px,5vw,44px);font-weight:700;letter-spacing:-.04em;line-height:1.05}
 .stats span{font-size:13px;color:var(--ink2)}
-.tune{display:block;background:var(--card);border-radius:20px;padding:14px 20px;margin-bottom:16px;box-shadow:0 0 0 .5px var(--sep)}
+.tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 28px;background:var(--card);border-radius:20px;padding:14px 20px;margin-bottom:16px;box-shadow:0 0 0 .5px var(--sep)}
 .tune label{font-size:13px;color:var(--ink2);display:block}
 .tune label b{color:var(--ink);font-weight:600}
 input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
@@ -180,7 +180,6 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 #again{display:block;margin:0 auto 6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:15px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:90vw}
 .howsec{margin:40px auto 0;max-width:720px}.howsec .group{padding:6px 18px 14px}.howsec p{font-size:15px;line-height:1.45;color:var(--ink2)}
-.tune[open]>div,.tune[open]>label{margin-top:10px}
 </style>
 </head>
 <body>
@@ -276,12 +275,12 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
     <div class="head"><button class="back" id="again" type="button">‹ Try another playlist</button><h2 id="resTitle">Made for your playlist</h2><p id="plusHint">Tap + to save a song you like.</p></div>
     <p class="statline" id="stats"></p>
     <div class="loading" id="loading" hidden>Finding your songs…</div>
-    <details class="tune more" id="adjust"><summary>Adjust results</summary>
+    <div class="tune" id="adjust">
       <div><label for="disc"><span>Popular</span><b id="discLabel">Balanced</b><span>Hidden gems</span></label><input type="range" id="disc" min="0" max="80" value="20" aria-label="Popular to hidden gems"></div>
       <div><label for="perArtist">Songs per artist · <b id="paLabel">3</b></label><input type="range" id="perArtist" min="1" max="6" value="3"></div>
       <label class="check">Only new artists<input type="checkbox" id="newOnly"></label>
       <label class="check" id="liveWrap">Search newer playlists live<input type="checkbox" id="srcLive"></label>
-    </details>
+    </div>
     <div class="grid">
       <div class="group"><h3>Recommended</h3><ol id="recs"></ol>
         <div class="copyrow"><button class="btn" id="copy" type="button">Copy list</button><textarea id="copyBox" hidden readonly aria-label="Recommendations to copy" style="margin-top:10px"></textarea></div>
@@ -306,10 +305,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=12"></script>
-<script src="engine.js?v=12"></script>
-<script src="live.js?v=12"></script>
-<script src="ocr.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="config.js?v=13"></script>
+<script src="engine.js?v=13"></script>
+<script src="live.js?v=13"></script>
+<script src="ocr.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
