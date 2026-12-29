@@ -80,14 +80,15 @@ textarea:focus,input:focus,select:focus{outline:none;box-shadow:inset 0 0 0 2px 
 .lh h2{font-size:22px;letter-spacing:-.03em}
 .lh h2 small{font-size:15px;font-weight:500;color:var(--ink2);margin-left:6px}
 .songs{list-style:none;margin:0 0 14px;padding:0;max-height:300px;overflow:auto;border-radius:14px;background:var(--bg2)}
-.songs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 6px 8px 12px;position:relative}
-.songs li+li::before{content:"";position:absolute;top:0;left:60px;right:0;border-top:.5px solid var(--sep)}
+.songs li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 6px 8px 16px;position:relative}
+.songs li+li::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
 .songs .t{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .songs .a{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .songs .x{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--ink2);font-size:22px;line-height:1;cursor:pointer}
 .songs .x:hover{background:var(--fill);color:var(--pink)}
 .tile{width:36px;height:36px;border-radius:7px;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;flex:none;overflow:hidden;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.15)}
 .tile img{width:100%;height:100%;object-fit:cover}
+.tile{background:var(--fill)}.tile.empty{width:0!important;visibility:hidden}
 .note{font-size:13px;color:var(--ink2);margin:0 4px 12px;min-height:1em}
 .note.bad{color:var(--pink)}
 #runNote{text-align:center}
@@ -116,7 +117,7 @@ input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
 .group{background:var(--card);border-radius:20px;box-shadow:0 0 0 .5px var(--sep);overflow:hidden}
 .group h3{font-size:13px;font-weight:600;color:var(--ink2);text-transform:none;padding:14px 18px 6px}
 #recs{list-style:none;margin:0;padding:0 0 6px}
-#recs li{display:grid;grid-template-columns:22px 52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 14px 9px 12px;position:relative;animation:in .45s both}
+#recs li{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 14px 9px 12px;position:relative;animation:in .45s both}
 #recs li+li::before{content:"";position:absolute;top:0;left:98px;right:0;border-top:.5px solid var(--sep)}
 #recs li.empty{display:block;color:var(--ink2);padding:24px 18px}
 #recs .n{font-size:13px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
@@ -130,7 +131,7 @@ input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
 .links{display:flex;gap:6px;align-items:center}
 .links a,.play{font-size:13px;font-weight:600;border-radius:980px;padding:6px 12px;min-height:32px;display:inline-flex;align-items:center;background:var(--fill);color:var(--tint);border:0;cursor:pointer}
 .play{width:32px;padding:0;justify-content:center;background:var(--tint);color:#fff}
-@media(max-width:600px){#recs li{grid-template-columns:48px minmax(0,1fr)}#recs .n{display:none}#recs .tile{width:48px;height:48px}#recs li+li::before{left:72px}.links{grid-column:2}}
+@media(max-width:600px){#recs li{grid-template-columns:auto minmax(0,1fr)}#recs .n{display:none}#recs .tile{width:48px;height:48px}#recs li+li::before{left:72px}.links{grid-column:2}}
 .twins{list-style:none;margin:0;padding:4px 18px 16px;display:grid;gap:14px}
 .twins .top{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
 .twins .top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -194,7 +195,12 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
       <p class="hint" id="fileNote"></p>
     </div>
     <div class="pane" role="tabpanel" id="w-link" hidden>
-      <button class="btn fill big" id="spLogin">Continue with Spotify</button>
+      <label for="spUrl" class="lbl">Paste a Spotify playlist link</label>
+      <input type="url" id="spUrl" placeholder="https://open.spotify.com/playlist/…">
+      <div class="row"><button class="btn fill" id="spUrlGo">Use this playlist</button></div>
+      <p class="hint" id="spUrlNote"></p>
+      <div style="height:1px;background:var(--sep);margin:20px 4px"></div>
+      <button class="btn big" id="spLogin">Continue with Spotify</button>
       <select id="spPick" hidden aria-label="Your Spotify playlists"></select>
       <p class="hint" id="spNote">Reads only your own playlists. Nothing is saved.</p>
       <label for="deezerUrl" class="lbl" style="margin-top:22px">Or paste a public Deezer playlist link</label>

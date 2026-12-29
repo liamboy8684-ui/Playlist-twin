@@ -71,20 +71,36 @@
     return JUNK.test(s) && s.split(' ').length <= 3;
   }
 
-  // Pair "title" line with the "artist" line right under it that starts at the same x.
+  // Music apps lay rows out as: [cover art] Title / [icons] Artist. Find the text column (where most
+  // confident words start), ignore everything left of it (cover art read as noise), drop icon glyphs,
+  // then pair each line with the one right under it.
+  const ICON = /^(?:[^\w\s]{1,3}|[OoeE0©®@]|\W*\w\W)$/;
   function parseOcrLines(lines, width) {
-    const L = lines.map(l => {
-      // drop icon noise word by word: unsure short words (explicit badge, menu dots) and anything at the far right edge
-      const words = (l.words && l.words.length ? l.words : [{ text: l.text, bbox: l.bbox, confidence: l.confidence }])
-        .filter(w => w.bbox.x0 < width * 0.88 && !(w.confidence < 60 && w.text.replace(/\W/g, '').length <= 3));
-      const conf = words.length ? words.reduce((a, w) => a + w.confidence, 0) / words.length : 0;
-      return { text: cleanLine(words.map(w => w.text).join(' ')), x: words.length ? words[0].bbox.x0 : l.bbox.x0, y0: l.bbox.y0, y1: l.bbox.y1, conf };
-    }).filter(l => l.text && !looksLikeJunk(l.text) && l.conf > 50);
+    const words = lines.flatMap(l => l.words || []);
+    const bins = new Map();
+    for (const w of words) if (w.confidence >= 80 && (w.text.match(/[A-Za-z]/g) || []).length >= 3 && w.bbox.x0 < width * 0.6) {
+      const b = Math.round(w.bbox.x0 / (width * 0.01)); bins.set(b, (bins.get(b) || 0) + 1);
+    }
+    let col = 0, best = 0;
+    for (const [b, n] of bins) { const n2 = n + (bins.get(b - 1) || 0) + (bins.get(b + 1) || 0); if (n2 > best) { best = n2; col = b * width * 0.01; } }
+    const L = [];
+    for (const l of lines) {
+      let ws = (l.words && l.words.length ? l.words : [{ text: l.text, bbox: l.bbox, confidence: l.confidence }])
+        .filter(w => w.bbox.x0 >= col - width * 0.015 && w.bbox.x0 < width * 0.88);
+      if (!ws.length || ws[0].bbox.x0 > col + width * 0.05) continue;   // centered headers, button rows, player bar
+      while (ws.length > 1 && (ICON.test(ws[0].text.trim()) || (ws[0].confidence < 60 && ws[0].text.replace(/\W/g, '').length <= 3))) ws = ws.slice(1); // download / explicit / lyrics icons
+      while (ws.length > 1 && /^[^\w]+$/.test(ws[ws.length - 1].text) ) ws = ws.slice(0, -1);
+      const text = cleanLine(ws.map(w => w.text).join(' ').replace(/(\w)["“”‘’`](\w|\s)/g, "$1'$2"));
+      const conf = ws.reduce((a, w) => a + w.confidence, 0) / ws.length;
+      if (text && !looksLikeJunk(text) && conf > 40) L.push({ text, y0: l.bbox.y0, y1: l.bbox.y1 });
+    }
+    const gap = (a, b) => b.y0 - a.y1;
     const out = [];
     for (let i = 0; i < L.length - 1; i++) {
-      const a = L[i], b = L[i + 1], h = a.y1 - a.y0;
-      if (Math.abs(a.x - b.x) < width * 0.04 && b.y0 - a.y1 < h * 1.6) {
-        let artist = b.text.split(/\s[•·]\s/)[0].replace(/^(Song|Single|Video)\s[•·]\s*/i, '');
+      const a = L[i], b = L[i + 1], c = L[i + 2], h = a.y1 - a.y0;
+      const close = gap(a, b) < h * 1.6 && (!c || gap(a, b) < gap(b, c));
+      if (close) {
+        const artist = b.text.split(/\s[•·]\s/)[0].replace(/^(Song|Single|Video|Album|EP)\s[•·]\s*/i, '');
         out.push({ title: a.text, artist });
         i++;
       }

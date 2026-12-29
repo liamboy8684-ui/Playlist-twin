@@ -57,7 +57,7 @@
     return {
       title: t.title, artist: t.artist && t.artist.name, isrc: t.isrc || '',
       deezer: t.id, link: t.link, preview: t.preview || '',
-      cover: t.album && t.album.cover_small, pop: typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
+      cover: t.album && (t.album.cover_medium || t.album.cover_small), pop: typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
     };
   }
 
@@ -87,13 +87,13 @@
   async function deezerNeighbourCorpus(userTracks, opts, onProgress) {
     opts = opts || {};
     const E = root.RecEngine;
-    const budget = opts.budget || 140;
+    const budget = opts.budget || 220;
     const counts = new Map();
     for (const t of userTracks) {
       const a = (t.artist || '').split(/,|;| feat\.? | & /i)[0].trim();
       if (a) counts.set(a, (counts.get(a) || 0) + 1);
     }
-    const artists = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, opts.artistQueries || 10).map(x => x[0]);
+    const artists = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, opts.artistQueries || 14).map(x => x[0]);
     const queries = artists.slice();
     if (opts.playlistName) queries.unshift(opts.playlistName);
 
@@ -137,6 +137,22 @@
     await Promise.all(extra.map(q => deezerSearchPlaylists(q, 50).then(collect).catch(() => {}).then(() => tick('Searching playlists for “' + q + '”'))));
     await fetchSome(ranked(), budget - firstN);
     return { tracks, playlists };
+  }
+
+  // Real cover art and a 30-second preview for one song, from Deezer's public search.
+  const lookCache = new Map();
+  function deezerLookup(title, artist) {
+    const k = (artist + '|' + title).toLowerCase();
+    if (!lookCache.has(k)) {
+      const t = String(title).replace(/\s*[\(\[].*?[\)\]]/g, '').replace(/\s+-\s+.*$/, '').trim();
+      const a = String(artist).split(/,|;| feat\.? | & /i)[0].trim();
+      const q = 'artist:"' + a.replace(/"/g, '') + '" track:"' + t.replace(/"/g, '') + '"';
+      lookCache.set(k, jsonp(DZ + '/search?q=' + encodeURIComponent(q) + '&limit=1').then(r => {
+        const x = r && r.data && r.data[0];
+        return x ? { cover: x.album && (x.album.cover_medium || x.album.cover_small), preview: x.preview || '', link: x.link || '' } : null;
+      }).catch(() => null));
+    }
+    return lookCache.get(k);
   }
 
   // ---------------- Spotify (Authorization Code with PKCE, browser only) ----------------
@@ -192,5 +208,5 @@
     return out;
   }
 
-  root.Live = { deezerAvailable, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, spotifyLogin, spotifyHandleRedirect, spotifyMyPlaylists, spotifyPlaylistTracks };
+  root.Live = { deezerAvailable, deezerLookup, deezerPlaylistTracks, deezerSearchPlaylists, deezerNeighbourCorpus, spotifyLogin, spotifyHandleRedirect, spotifyMyPlaylists, spotifyPlaylistTracks };
 })(typeof self !== 'undefined' ? self : this);

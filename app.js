@@ -5,26 +5,34 @@
   const CFG = window.PT_CONFIG || {};
   const TILE = ['#ff375f', '#ff9f0a', '#30b0c7', '#5e5ce6', '#34c759', '#bf5af2', '#0a84ff', '#ff6482', '#64d2ff', '#ac8e68'];
   const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
-  const tile = (t, cls) => {
-    const img = t.cover && /^https:\/\//.test(t.cover) ? `<img src="${esc(t.cover)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-    const letter = (String(t.artist || '?').replace(/^the\s+/i, '').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
-    return `<span class="tile ${cls || ''}" style="background:${TILE[hash(t.artist) % TILE.length]}">${img || esc(letter)}</span>`;
-  };
+  // Real album art only: from Deezer when we have it, nothing otherwise (no fake letter tiles).
+  const tile = t => t.cover && /^https:\/\//.test(t.cover) ? `<span class="tile"><img src="${esc(t.cover)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></span>` : '<span class="tile empty"></span>';
 
   const state = { seed: null, songs: [], keys: new Set(), name: '', exclude: null, live: null, liveFor: '', liveOK: false, index: null, matched: null, last: [] };
 
   // ---------- archive ----------
   async function loadSeed() {
-    for (const f of ['data/corpus.json', 'data/corpus-demo.json']) {
-      try {
-        const r = await fetch(f); if (!r.ok) continue;
-        const raw = await r.json();
-        state.seed = { source: raw.source, tracks: raw.tracks.map(t => ({ title: t[0], artist: t[1], isrc: t[2] || '', spotify: t[3] || '' })), playlists: raw.playlists.map((p, i) => ({ name: p[0], t: p[1], src: 'seed:' + i })) };
-        state.seedDemo = f.includes('demo');
-        if (raw.source === 'pichl') $('foot').textContent = 'Archive: Spotify Playlists Dataset by Pichl & Zangerle (CC BY 4.0). Live search uses Deezer\'s public API. Your songs stay in your browser.';
-        return;
-      } catch (e) { /* next */ }
+    const fromRaw = raws => {
+      const tracks = [], playlists = []; let src = '';
+      for (const raw of raws) {
+        const off = tracks.length; src = raw.source;
+        for (const t of raw.tracks) tracks.push({ title: t[0], artist: t[1], isrc: t[2] || '', spotify: t[3] || '' });
+        for (const p of raw.playlists) playlists.push({ name: p[0], t: p[1].map(i => i + off), src: 'seed:' + playlists.length });
+      }
+      return { source: src, tracks, playlists };
+    };
+    const getJson = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f); return r.json(); };
+    try { // multi-part archive: data/manifest.json lists the parts
+      const man = await getJson('data/manifest.json');
+      let done = 0;
+      const raws = await Promise.all(man.parts.map(f => getJson('data/' + f).then(r => { done++; $('runNote').textContent = done < man.parts.length ? `Loading playlist archive (${done} of ${man.parts.length})…` : ''; return r; })));
+      state.seed = fromRaw(raws); state.seedDemo = false;
+    } catch (e) {
+      for (const f of ['data/corpus.json', 'data/corpus-demo.json']) {
+        try { state.seed = fromRaw([await getJson(f)]); state.seedDemo = f.includes('demo'); break; } catch (e2) { /* next */ }
+      }
     }
+    if (state.seed && state.seed.source === 'pichl') $('foot').textContent = `Archive: ${state.seed.playlists.length.toLocaleString()} playlists from the Spotify Playlists Dataset by Pichl & Zangerle (CC BY 4.0). Live search uses Deezer's public API. Your songs stay in your browser.`;
   }
 
   // ---------- the song list ----------
@@ -54,7 +62,7 @@
     $('clear').hidden = !n;
     $('listWrap').hidden = !n;
     $('go').disabled = !n;
-    $('songs').innerHTML = n ? state.songs.map((s, i) => `<li>${tile(s)}<div><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div></div><button class="x" data-i="${i}" aria-label="Remove ${esc(s.title)}">×</button></li>`).join('')
+    $('songs').innerHTML = n ? state.songs.map((s, i) => `<li><div><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist)}</div></div><button class="x" data-i="${i}" aria-label="Remove ${esc(s.title)}">×</button></li>`).join('')
       : '<li class="empty">Songs you add show up here. Tap × to remove anything read wrong.</li>';
   }
   $('songs').addEventListener('click', e => { const b = e.target.closest('.x'); if (b) removeSong(+b.dataset.i); });
@@ -150,12 +158,29 @@
     catch (e) { note('Deezer didn’t answer: ' + e.message, true); }
   });
 
+  // Spotify playlist links. Since Feb 2026 Spotify only lets a site read the signed-in person's own playlists,
+  // so a link works after "Continue with Spotify" (for your own playlists); otherwise we explain the 1-minute workaround.
+  $('spUrlGo').addEventListener('click', async () => {
+    const m = ($('spUrl').value || '').match(/playlist[\/:]([A-Za-z0-9]{22})/);
+    const out = $('spUrlNote');
+    if (!m) { out.textContent = 'That doesn’t look like a Spotify playlist link. In Spotify, tap ⋯ › Share › Copy link.'; return; }
+    let token = null; try { token = sessionStorage.getItem('sp_token'); } catch (e) {}
+    if (token && state.liveOK) {
+      out.textContent = 'Reading the playlist from Spotify…';
+      try {
+        const list = await Live.spotifyPlaylistTracks(token, m[1]);
+        if (list.length) { out.textContent = ''; addedMsg(addSongs(list, 'Spotify playlist'), 'Spotify'); return; }
+      } catch (e) { /* fall through to the workaround */ }
+    }
+    out.innerHTML = 'Spotify only lets websites read playlists you sign in to. Quickest way: open <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a>, sign in, tap Export next to this playlist, then upload the file in the <b>File</b> tab. Or screenshot the playlist and use <b>Screenshots</b>.';
+  });
+
   // Spotify
   async function initSpotify() {
     const id = CFG.spotifyClientId;
     if (!id || !state.liveOK) {
       $('spLogin').disabled = true;
-      $('spNote').textContent = !state.liveOK ? 'Spotify sign-in works on the hosted site. Here, use screenshots or an exportify.app file.' : 'Spotify sign-in turns on once the site has a Spotify app Client ID.';
+      $('spNote').textContent = !state.liveOK ? 'Spotify sign-in works on the public site. Here, use screenshots or an exportify.app file.' : 'Spotify sign-in is coming soon. For now, paste a link above or use screenshots.';
       return;
     }
     $('spLogin').addEventListener('click', () => Live.spotifyLogin(id));
@@ -184,7 +209,7 @@
       const sig = state.songs.length + '|' + state.songs.slice(0, 20).map(s => s.title).join();
       if (useLive && state.liveFor !== sig) {
         $('runNote').textContent = 'Looking for playlist twins on Deezer…';
-        state.live = await Live.deezerNeighbourCorpus(state.songs, { playlistName: state.name, budget: 140 }, (v, max, msg) => { bar($('runProg'), v / max); if (msg) $('runNote').textContent = msg; });
+        state.live = await Live.deezerNeighbourCorpus(state.songs, { playlistName: state.name, budget: 220 }, (v, max, msg) => { bar($('runProg'), v / max); if (msg) $('runNote').textContent = msg; });
         state.liveFor = sig;
       }
       const tracks = [], playlists = [];
@@ -221,7 +246,7 @@
       : out.recs.length ? out.recs.map((r, i) => {
         const t = r.track, q = encodeURIComponent(t.artist + ' ' + t.title), v = r.via[0];
         const sp = t.spotify && /^[A-Za-z0-9]{22}$/.test(t.spotify) ? 'https://open.spotify.com/track/' + t.spotify : 'https://open.spotify.com/search/' + q;
-        return `<li><span class="n">${i + 1}</span>${tile(t)}
+        return `<li data-i="${i}"><span class="n">${i + 1}</span>${tile(t)}
           <div class="song"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span>
           <div class="why"><i style="width:${Math.max(8, Math.round(60 * r.score / max))}px"></i>In ${r.support} twin${r.support > 1 ? 's' : ''}${v ? `, like “${esc(v.name || 'Untitled')}”` : ''}</div></div>
           <div class="links">${t.preview && /^https:\/\//.test(t.preview) ? `<button class="play" data-src="${esc(t.preview)}" aria-label="Play preview">▶</button>` : ''}<a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><a href="https://music.apple.com/us/search?term=${q}" target="_blank" rel="noopener">Apple</a></div></li>`;
@@ -229,6 +254,28 @@
     const top = out.neighbours[0] ? out.neighbours[0].sim : 1;
     $('twins').innerHTML = out.neighbours.slice(0, 8).map(n => `<li><div class="top"><b>${n.src && /^https:\/\//.test(n.src) ? `<a href="${esc(n.src)}" target="_blank" rel="noopener">${esc(n.name || 'Untitled')}</a>` : esc(n.name || 'Untitled')}</b><span>${n.shared} of ${n.size} shared</span></div><div class="meter"><i style="width:${Math.max(4, Math.round(100 * n.sim / top))}%"></i></div></li>`).join('') || '<li class="hint">No close twins yet.</li>';
     state.last = out.recs;
+    enrich(out.recs);
+  }
+
+  // Fill in real covers and previews from Deezer (public site only).
+  let enrichRun = 0;
+  async function enrich(recs) {
+    if (!state.liveOK || !Live.deezerLookup) return;
+    const run = ++enrichRun;
+    const rows = [...document.querySelectorAll('#recs li[data-i]')];
+    await Promise.all(rows.map(async li => {
+      const r = recs[+li.dataset.i]; if (!r) return;
+      const t = r.track;
+      if (!t.cover || !t.preview) {
+        const x = await Live.deezerLookup(t.title, t.artist);
+        if (x) { t.cover = t.cover || x.cover; t.preview = t.preview || x.preview; }
+      }
+      if (run !== enrichRun) return;
+      const tl = li.querySelector('.tile');
+      if (tl && t.cover && /^https:\/\//.test(t.cover) && tl.classList.contains('empty')) { tl.classList.remove('empty'); tl.innerHTML = `<img src="${esc(t.cover)}" alt="" onerror="this.parentNode.classList.add('empty')">`; }
+      const links = li.querySelector('.links');
+      if (links && t.preview && /^https:\/\//.test(t.preview) && !links.querySelector('.play')) links.insertAdjacentHTML('afterbegin', `<button class="play" data-src="${esc(t.preview)}" aria-label="Play preview">▶</button>`);
+    }));
   }
 
   ['disc', 'perArtist', 'newOnly'].forEach(id => $(id).addEventListener('input', () => {

@@ -54,6 +54,7 @@ def main():
     ap.add_argument('--min-len', type=int, default=5)
     ap.add_argument('--max-len', type=int, default=400)
     ap.add_argument('--max-mb', type=float, default=25)
+    ap.add_argument('--part-mb', type=float, default=0, help='split into parts of at most this many MB, plus manifest.json (out must then be a folder)')
     ap.add_argument('src')
     ap.add_argument('out')
     a = ap.parse_args()
@@ -114,11 +115,38 @@ def main():
             hi = mid - 1
     out = best or build(1)[0]
     kept, used = out['playlists'], out['tracks']
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    with open(a.out, 'w', encoding='utf-8') as f:
-        json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
-    print(f'wrote {len(kept):,} playlists, {len(used):,} songs, {os.path.getsize(a.out)/1e6:.1f} MB -> {a.out}',
-          file=sys.stderr)
+    if not a.part_mb:
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        with open(a.out, 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
+        print(f'wrote {len(kept):,} playlists, {len(used):,} songs, {os.path.getsize(a.out)/1e6:.1f} MB -> {a.out}', file=sys.stderr)
+        return
+
+    # Split into self-contained parts (each has its own song list), so a browser can load them in parallel.
+    os.makedirs(a.out, exist_ok=True)
+    pls, trs = out['playlists'], out['tracks']
+    k = max(1, int(len(json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode()) * 1.35 // (a.part_mb * 1024 * 1024)) + 1)
+    while True:
+        parts = []
+        for i in range(k):
+            chunk = pls[i::k]
+            ids = sorted({t for _, tl in chunk for t in tl})
+            rm = {t: j for j, t in enumerate(ids)}
+            part = {'v': 1, 'source': a.format, 'tracks': [trs[t] for t in ids], 'playlists': [[n, [rm[t] for t in tl]] for n, tl in chunk]}
+            parts.append(json.dumps(part, ensure_ascii=False, separators=(',', ':')))
+        if max(len(x.encode()) for x in parts) <= a.part_mb * 1024 * 1024 or k > 40:
+            break
+        k += 1
+    names_out = []
+    for i, txt in enumerate(parts, 1):
+        fn = f'corpus-{i}.json'
+        with open(os.path.join(a.out, fn), 'w', encoding='utf-8') as f:
+            f.write(txt)
+        names_out.append(fn)
+    with open(os.path.join(a.out, 'manifest.json'), 'w') as f:
+        json.dump({'v': 1, 'source': a.format, 'playlists': len(pls), 'parts': names_out}, f)
+    total = sum(os.path.getsize(os.path.join(a.out, x)) for x in names_out)
+    print(f'wrote {len(pls):,} playlists, {len(trs):,} songs in {len(names_out)} parts, {total/1e6:.1f} MB total -> {a.out}/', file=sys.stderr)
 
 
 if __name__ == '__main__':
