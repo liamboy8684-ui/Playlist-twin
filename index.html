@@ -162,13 +162,13 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
   <div class="card" style="text-align:left">
     <div class="seg" role="tablist" aria-label="How to add your playlist">
-      <button role="tab" aria-selected="true" aria-controls="w-shots" id="tab-shots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>Screenshots</button>
-      <button role="tab" aria-selected="false" aria-controls="w-paste" id="tab-paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Type</button>
+      <button role="tab" aria-selected="true" aria-controls="w-link" id="tab-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 10c3-1 6-.8 8.2.8M8.6 13.4c2.5-.6 4.7-.4 6.4.7M9.2 16.6c1.8-.4 3.3-.3 4.6.4"/></svg>Spotify</button>
+      <button role="tab" aria-selected="false" aria-controls="w-shots" id="tab-shots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>Screenshots</button>
       <button role="tab" aria-selected="false" aria-controls="w-file" id="tab-file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></svg>File</button>
-      <button role="tab" aria-selected="false" aria-controls="w-link" id="tab-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 10c3-1 6-.8 8.2.8M8.6 13.4c2.5-.6 4.7-.4 6.4.7M9.2 16.6c1.8-.4 3.3-.3 4.6.4"/></svg>Spotify</button>
+      <button role="tab" aria-selected="false" aria-controls="w-paste" id="tab-paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Type</button>
     </div>
 
-    <div class="pane" role="tabpanel" id="w-shots">
+    <div class="pane" role="tabpanel" id="w-shots" hidden>
       <label class="drop" id="drop">
         <input type="file" id="shots" accept="image/*" multiple>
         <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg></span>
@@ -194,15 +194,15 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
       </label>
       <p class="hint" id="fileNote"></p>
     </div>
-    <div class="pane" role="tabpanel" id="w-link" hidden>
+    <div class="pane" role="tabpanel" id="w-link">
+      <button class="btn big" id="spLogin">Continue with Spotify</button>
+      <select id="spPick" hidden aria-label="Your Spotify playlists"></select>
+      <p class="hint" id="spNote">Reads only your own playlists. Nothing is saved.</p>
+      <div style="height:1px;background:var(--sep);margin:20px 4px"></div>
       <label for="spUrl" class="lbl">Paste a Spotify playlist link</label>
       <input type="url" id="spUrl" placeholder="https://open.spotify.com/playlist/…">
       <div class="row"><button class="btn fill" id="spUrlGo">Use this playlist</button></div>
       <p class="hint" id="spUrlNote"></p>
-      <div style="height:1px;background:var(--sep);margin:20px 4px"></div>
-      <button class="btn big" id="spLogin">Continue with Spotify</button>
-      <select id="spPick" hidden aria-label="Your Spotify playlists"></select>
-      <p class="hint" id="spNote">Reads only your own playlists. Nothing is saved.</p>
       <label for="deezerUrl" class="lbl" style="margin-top:22px">Or paste a public Deezer playlist link</label>
       <input type="url" id="deezerUrl" placeholder="https://www.deezer.com/playlist/…">
       <div class="row"><button class="btn" id="deezerAdd">Add from Deezer</button></div>
@@ -251,10 +251,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=7"></script>
-<script src="engine.js?v=7"></script>
-<script src="live.js?v=7"></script>
-<script src="ocr.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="engine.js?v=8"></script>
+<script src="live.js?v=8"></script>
+<script src="ocr.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
