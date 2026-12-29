@@ -158,7 +158,7 @@
   // ---------------- Spotify (Authorization Code with PKCE, browser only) ----------------
   const SP_SCOPES = 'playlist-read-private playlist-read-collaborative';
   function b64url(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function redirectUri() { return location.origin + location.pathname; }
+  function redirectUri() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 
   async function spotifyLogin(clientId) {
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
