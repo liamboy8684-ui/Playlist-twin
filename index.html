@@ -124,6 +124,8 @@ input[type=range]{width:100%;accent-color:var(--tint);min-height:32px}
 #recs li+li::before{content:"";position:absolute;top:0;left:78px;right:0;border-top:.5px solid var(--sep)}
 #recs li.empty{display:block;color:var(--ink2);padding:24px 18px}
 #recs .tile,#recs .tile.empty{width:52px!important;height:52px;border-radius:9px;visibility:visible;background:var(--fill)}
+#recs .tile.empty{background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 35%,var(--card)),color-mix(in srgb,var(--pink) 30%,var(--card)));display:grid;place-items:center}
+#recs .tile.empty:after{content:"♪";color:#fff;font-size:22px;opacity:.85}
 #recs .song{display:block;min-width:0;color:var(--ink)}
 #recs .song b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #recs .song span{display:block;font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -312,10 +314,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=17"></script>
-<script src="engine.js?v=17"></script>
-<script src="live.js?v=17"></script>
-<script src="ocr.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="engine.js?v=18"></script>
+<script src="live.js?v=18"></script>
+<script src="ocr.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

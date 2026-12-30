@@ -57,7 +57,7 @@
     return {
       title: t.title, artist: t.artist && t.artist.name, isrc: t.isrc || '',
       deezer: t.id, link: t.link, preview: t.preview || '',
-      cover: t.album && (t.album.cover_medium || t.album.cover_small), pop: typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
+      cover: realCover(t.album && (t.album.cover_medium || t.album.cover_small)), pop: typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
     };
   }
 
@@ -141,16 +141,31 @@
 
   // Real cover art and a 30-second preview for one song, from Deezer's public search.
   const lookCache = new Map();
+  // Deezer's stand-in picture for tracks with no cover art (an empty image id) counts as no cover.
+  const realCover = u => (u && /^https:\/\//.test(u) && !/\/images\/(cover|artist)\/(\/|d41d8cd98f00b204e9800998ecf8427e)/.test(u) ? u : '');
+  function itunesLookup(t, a) {
+    return jsonp('https://itunes.apple.com/search?entity=song&limit=1&term=' + encodeURIComponent(a + ' ' + t), 6000).then(r => {
+      const x = r && r.results && r.results[0];
+      return x ? { cover: realCover((x.artworkUrl100 || '').replace('100x100bb', '300x300bb')), preview: /^https:\/\//.test(x.previewUrl || '') ? x.previewUrl : '' } : null;
+    }).catch(() => null);
+  }
   function deezerLookup(title, artist) {
     const k = (artist + '|' + title).toLowerCase();
     if (!lookCache.has(k)) {
       const t = String(title).replace(/\s*[\(\[].*?[\)\]]/g, '').replace(/\s+-\s+.*$/, '').trim();
       const a = String(artist).split(/,|;| feat\.? | & /i)[0].trim();
       const q = 'artist:"' + a.replace(/"/g, '') + '" track:"' + t.replace(/"/g, '') + '"';
-      lookCache.set(k, jsonp(DZ + '/search?q=' + encodeURIComponent(q) + '&limit=1').then(r => {
-        const x = r && r.data && r.data[0];
-        return x ? { cover: x.album && (x.album.cover_medium || x.album.cover_small), preview: x.preview || '', link: x.link || '' } : null;
-      }).catch(() => null));
+      const plain = (a + ' ' + t).replace(/['’‘`"]/g, ' ');
+      lookCache.set(k, jsonp(DZ + '/search?q=' + encodeURIComponent(q) + '&limit=1').catch(() => null).then(async r => {
+        let x = r && r.data && r.data[0];
+        if (!x) { const r2 = await jsonp(DZ + '/search?q=' + encodeURIComponent(plain) + '&limit=1').catch(() => null); x = r2 && r2.data && r2.data[0]; const low = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (x && !(low(x.artist && x.artist.name).includes(low(a).slice(0, 6)) || low(a).includes(low(x.artist && x.artist.name)))) x = null; } // plain search copes with ’ vs ' and small spelling gaps
+        let out = x ? { cover: realCover(x.album && (x.album.cover_medium || x.album.cover_small)), preview: x.preview || '', link: x.link || '' } : { cover: '', preview: '', link: '' };
+        if (!out.cover || !out.preview) { // fill gaps from Apple's free iTunes search (covers and 30-second previews)
+          const y = await itunesLookup(t, a);
+          if (y) out = { cover: out.cover || y.cover, preview: out.preview || y.preview, link: out.link };
+        }
+        return out.cover || out.preview ? out : null;
+      }));
     }
     return lookCache.get(k);
   }

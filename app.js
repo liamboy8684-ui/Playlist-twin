@@ -6,7 +6,8 @@
   const TILE = ['#ff375f', '#ff9f0a', '#30b0c7', '#5e5ce6', '#34c759', '#bf5af2', '#0a84ff', '#ff6482', '#64d2ff', '#ac8e68'];
   const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
   // Real album art only: from Deezer when we have it, nothing otherwise (no fake letter tiles).
-  const tile = t => t.cover && /^https:\/\//.test(t.cover) ? `<span class="tile"><img src="${esc(t.cover)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></span>` : '<span class="tile empty"></span>';
+  const okCover = u => u && /^https:\/\//.test(u) && !/\/images\/(cover|artist)\/(\/|d41d8cd98f00b204e9800998ecf8427e)/.test(u);
+  const tile = t => okCover(t.cover) ? `<span class="tile"><img src="${esc(t.cover)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('empty')"></span>` : '<span class="tile empty"></span>';
 
   const state = { seed: null, songs: [], keys: new Set(), name: '', exclude: null, live: null, liveFor: '', liveOK: false, index: null, matched: null, last: [] };
 
@@ -360,13 +361,13 @@
     await Promise.all(rows.map(async li => {
       const r = recs[+li.dataset.i]; if (!r) return;
       const t = r.track;
-      if (!t.cover || !t.preview) {
+      if (!okCover(t.cover) || !t.preview) {
         const x = await Live.deezerLookup(t.title, t.artist);
-        if (x) { t.cover = t.cover || x.cover; t.preview = t.preview || x.preview; }
+        if (x) { if (!okCover(t.cover)) t.cover = x.cover; t.preview = t.preview || x.preview; }
       }
       if (run !== enrichRun) return;
       const tl = li.querySelector('.tile');
-      if (tl && t.cover && /^https:\/\//.test(t.cover) && tl.classList.contains('empty')) { tl.classList.remove('empty'); tl.innerHTML = `<img src="${esc(t.cover)}" alt="" onerror="this.parentNode.classList.add('empty')">`; }
+      if (tl && okCover(t.cover) && tl.classList.contains('empty')) { tl.classList.remove('empty'); tl.innerHTML = `<img src="${esc(t.cover)}" alt="" onerror="this.parentNode.classList.add('empty')">`; }
       const pb = li.querySelector('.play');
       if (pb && pb.hidden && t.preview && /^https:\/\//.test(t.preview)) { pb.dataset.src = t.preview; pb.hidden = false; }
     }));
