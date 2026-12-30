@@ -1,4 +1,4 @@
-# Playlist Twin
+# Tastebud
 
 Recommends songs by finding other real playlists that share the most songs with yours (weighted by how rare each shared song is, and divided by both playlists' sizes so giant catch-all playlists can't win), then suggesting what those playlists have that you don't.
 

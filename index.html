@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Playlist Twin</title>
+<title>Tastebud</title>
 <meta name="claude:search" content="A song recommendation web app with a clean, Apple-style design. One large headline, 'Find exactly what you're looking for', with upload options right below: playlist screenshots, pasted songs, an export file or Spotify. It finds real playlists that share the most songs with yours, adjusted for size and song rarity, and lists the songs they have that you don't, in a Music-app-like list with artwork tiles. Similar to a music discovery tool or playlist recommender.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
@@ -189,7 +189,7 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 </head>
 <body>
 <nav><div class="wrap">
-  <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="7.5" fill="#0071e3"/><circle cx="15" cy="12" r="7.5" fill="#ff375f" fill-opacity=".85"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg>Playlist Twin</span>
+  <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="12" r="7.5" fill="#0071e3"/><circle cx="15" cy="12" r="7.5" fill="#ff375f" fill-opacity=".85"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg>Tastebud</span>
   <a href="#how">How it works</a>
 </div></nav>
 
@@ -306,7 +306,7 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
           <p>Pick a playlist. We look through about 200,000 real playlists and find the ones most like yours, your playlist twins. Then we bring back the songs your twins love that you don’t have yet. Tap ▶ to hear a song and + to keep it.</p>
           <details id="howMore"><summary>Why big playlists don't win</summary>
             <p>A 1,000-song "everything" playlist shares songs with anyone. In our test, giant playlists took this share of the top-10 matches:</p>
-            <div class="vs"><div><span>Counting matches</span><i style="width:88%;background:var(--pink)"></i><b>88%</b></div><div><span>Playlist Twin</span><i style="width:36%;background:var(--tint)"></i><b>36%</b></div></div>
+            <div class="vs"><div><span>Counting matches</span><i style="width:88%;background:var(--pink)"></i><b>88%</b></div><div><span>Tastebud</span><i style="width:36%;background:var(--tint)"></i><b>36%</b></div></div>
             <p>Each match is scored as rarity-weighted shared songs ÷ (your size<sup>0.5</sup> × their size<sup>0.75</sup>). Rare shared songs count more than hits. Your 60 closest twins then vote for the songs you don't have.</p>
             <p>On 400 real playlists with half their songs hidden, it found 36% of the hidden songs in its top 50, versus 6% for "most popular songs".</p>
           </details>
@@ -314,10 +314,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=20"></script>
-<script src="engine.js?v=20"></script>
-<script src="live.js?v=20"></script>
-<script src="ocr.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="config.js?v=21"></script>
+<script src="engine.js?v=21"></script>
+<script src="live.js?v=21"></script>
+<script src="ocr.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
