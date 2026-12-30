@@ -251,7 +251,7 @@
     } catch (e) {
       $('spLogin').hidden = false;
       $('spNote').innerHTML = e.code === 403
-        ? 'Spotify only lets invited accounts use this site for now. <button class="link" type="button" id="toShots">Use screenshots instead</button>, they work with any app.'
+        ? 'Spotify only lets a few invited accounts sign in to small sites like this one. Two easy ways instead: <button class="link" type="button" id="toShots">add screenshots</button> of your playlist, or export it as a file at <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> and add it under File.'
         : esc(e.message);
       const t = $('toShots'); if (t) t.onclick = () => show('w-shots');
     }
