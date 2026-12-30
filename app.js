@@ -225,6 +225,8 @@
   $('amOpen').addEventListener('click', () => { $('amNote').hidden = false; });
   $('amShots').addEventListener('click', () => show('w-shots'));
 
+  $('toFile').addEventListener('click', () => show('w-file'));
+
   // Spotify
   let spToken = null, spMe = null;
   async function initSpotify() {
