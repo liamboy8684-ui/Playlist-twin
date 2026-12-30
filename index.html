@@ -185,6 +185,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 .sharebox{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--tint) 14%,var(--card)),color-mix(in srgb,var(--pink) 12%,var(--card)));border-radius:20px;padding:16px 18px;margin:0 0 16px;box-shadow:0 0 0 .5px var(--sep)}
 .sharebox b{font-size:17px}.sharebox p{margin:4px 0 0;font-size:14px;color:var(--ink2)}.sharebox div{flex:1}.sharebox .btn{flex:none}
 @media(max-width:520px){.sharebox{flex-direction:column;align-items:stretch;text-align:left}}
+.splink{margin-top:18px;padding-top:16px;border-top:.5px solid var(--sep)}
+.tmm{margin:12px 0 0;padding-left:22px;display:grid;gap:12px;font-size:15px}.tmm li{line-height:1.45}.tmm .btn{margin-top:8px;display:inline-flex;align-items:center;text-decoration:none}
+.filebtn{position:relative;cursor:pointer}.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+#tmmCopied{color:var(--ink2);font-size:13px}
 </style>
 </head>
 <body>
@@ -215,7 +219,17 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
       <button class="btn big spot" id="spLogin" type="button">Continue with Spotify</button>
       <ul class="pick" id="spPick" hidden></ul>
       <p class="hint" id="spNote"></p>
-      <p class="hint" id="spAlt">Spotify sign-in not working for you? Export your playlist at <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> (free, uses your Spotify login), then add the file with <button class="link" type="button" id="toFile">File</button>.</p>
+      <div class="splink">
+        <label for="spLink" class="lbl">Or paste your Spotify playlist link</label>
+        <input type="url" id="spLink" placeholder="https://open.spotify.com/playlist/…">
+        <p class="hint" id="spLinkNote"></p>
+        <ol class="tmm" id="tmmSteps" hidden>
+          <li><b>Open TuneMyMusic</b> in a new tab. <span id="tmmCopied"></span><br><a class="btn fill" href="https://www.tunemymusic.com/transfer/spotify-to-file" target="_blank" rel="noopener">Open TuneMyMusic</a></li>
+          <li>Pick your playlist there (paste the link, or sign in with Spotify), choose <b>Export to file</b>, and download it.</li>
+          <li>Come back to this tab and add the file.<br><label class="btn fill filebtn">Add the file<input type="file" id="tmmFile" accept=".csv,.txt,.tsv,text/csv,text/plain"></label><span class="hint" id="tmmNote"></span></li>
+        </ol>
+        <p class="hint" id="spAlt">Or use <a href="https://exportify.app" target="_blank" rel="noopener">exportify.app</a> the same way and add its file with <button class="link" type="button" id="toFile">File</button>.</p>
+      </div>
       <button class="btn big dz" id="dzOpen" type="button">Use a Deezer playlist</button>
       <div id="dzBox" hidden>
         <label for="deezerUrl" class="lbl">Paste a Deezer playlist link, or your Deezer profile link</label>
@@ -315,10 +329,10 @@ footer{font-size:12px;color:var(--ink2);padding:22px 0 40px;border-top:.5px soli
 
 <footer class="wrap" id="foot">Starter archive: TidyTuesday Spotify songs (2020), CC0. Live search uses Deezer's public API. Your songs stay in your browser.</footer>
 
-<script src="config.js?v=23"></script>
-<script src="engine.js?v=23"></script>
-<script src="live.js?v=23"></script>
-<script src="ocr.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="config.js?v=24"></script>
+<script src="engine.js?v=24"></script>
+<script src="live.js?v=24"></script>
+<script src="ocr.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

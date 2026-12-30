@@ -136,13 +136,24 @@
     if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(buf);
     return new TextDecoder('utf-8').decode(buf);
   }
-  $('file').addEventListener('change', async e => {
-    const f = e.target.files[0]; if (!f) return;
+  async function useFile(f, noteEl) {
     const list = E.parsePlaylistText(await readText(f), f.name);
-    $('fileNote').textContent = list.length ? '' : `Couldn't find song and artist columns in ${f.name}.`;
-    e.target.value = '';
+    noteEl.textContent = list.length ? '' : `Couldn't find song and artist columns in ${f.name}.`;
     if (list.length) { clearSongs(); addedMsg(addSongs(list, f.name.replace(/\.(csv|txt|tsv)$/i, '')), f.name); run(); }
-  });
+  }
+  $('file').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) useFile(f, $('fileNote')); });
+
+  // Spotify link: Spotify won't let small sites read it, so walk people through TuneMyMusic and back.
+  const spLinkCheck = async () => {
+    const v = ($('spLink').value || '').trim();
+    const ok = /open\.spotify\.com\/(intl-[a-z]+\/)?playlist\/[A-Za-z0-9]{22}|spotify:playlist:[A-Za-z0-9]{22}/.test(v);
+    $('tmmSteps').hidden = !ok;
+    $('spLinkNote').textContent = v && !ok ? 'That doesn’t look like a Spotify playlist link. In Spotify, tap ⋯ › Share › Copy link.' : '';
+    if (ok) { try { await navigator.clipboard.writeText(v); $('tmmCopied').textContent = 'Your link is copied, ready to paste there.'; } catch (e) { $('tmmCopied').textContent = ''; } }
+  };
+  $('spLink').addEventListener('input', spLinkCheck);
+  $('spLink').addEventListener('paste', () => setTimeout(spLinkCheck, 0));
+  $('tmmFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) useFile(f, $('tmmNote')); });
 
   // sample: a real playlist from the archive, hidden from matching so it can't cheat
   $('sample').addEventListener('click', () => {
