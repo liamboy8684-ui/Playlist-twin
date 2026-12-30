@@ -57,7 +57,8 @@
     return {
       title: t.title, artist: t.artist && t.artist.name, isrc: t.isrc || '',
       deezer: t.id, link: t.link, preview: t.preview || '',
-      cover: dzCover(t), pop: typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
+      cover: '', pop:  // playlist listings can carry a grey stand-in cover, so covers come from the search lookup instead
+      typeof t.rank === 'number' && t.rank > 0 ? Math.min(1, t.rank / 1e6) : null
     };
   }
 
@@ -142,8 +143,7 @@
   // Real cover art and a 30-second preview for one song, from Deezer's public search.
   const lookCache = new Map();
   // Deezer's stand-in picture for tracks with no cover art (an empty image id) counts as no cover.
-  // Deezer shows a grey stand-in instead of the art when a cover's content rating is unknown (2), so skip those too.
-  const dzCover = x => (x && x.explicit_content_cover === 2 ? '' : realCover(x && x.album && (x.album.cover_medium || x.album.cover_small)));
+  const dzCover = x => realCover(x && x.album && (x.album.cover_medium || x.album.cover_small));
   const realCover = u => (u && /^https:\/\//.test(u) && !/\/images\/(cover|artist)\/(\/|d41d8cd98f00b204e9800998ecf8427e)/.test(u) ? u : '');
   function itunesLookup(t, a) {
     return jsonp('https://itunes.apple.com/search?entity=song&limit=1&term=' + encodeURIComponent(a + ' ' + t), 6000).then(r => {
